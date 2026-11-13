@@ -14,6 +14,16 @@
       rng: o.rng || Math.random, FB: FB, TL: TL, widgetName: o.name || ''
     };
 
+    /* Performance mode (see perf.js): `quality` (0..1] scales particle counts via ctx.count(); `fpsCap` limits the frame rate of
+     * every loop; `onDraw(ms)` receives the time each frame's draw callback took (for the stats overlay). */
+    ctx.quality = typeof o.quality === 'number' && o.quality > 0 && o.quality <= 1 ? o.quality : 1;
+    ctx.fpsCap = o.fpsCap > 0 ? o.fpsCap : 1000;
+    ctx.count = function (n, min) { return Math.max(min === undefined ? 1 : min, Math.round(n * ctx.quality)); };
+    var clockMs = function () { return typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now(); };
+
+    /* Same context drawing into another framebuffer (off-screen rendering at a different size). */
+    ctx.derive = function (fb2) { var o2 = {}; for (var k in o) if (Object.prototype.hasOwnProperty.call(o, k)) o2[k] = o[k]; o2.fb = fb2; return createContext(o2); };
+
     ctx.audio = o.audio || null;
     /* Persist settings the widget changed on its own config (e.g. a migrated city). */
     ctx.saveSettings = function () { if (o.save) { try { o.save(); } catch (e) { /* storage unavailable */ } } };
@@ -51,19 +61,24 @@
         promise.then(function (v) { sig.offAbort(onAbort); resolve(v); }, function (e) { sig.offAbort(onAbort); reject(e); });
       });
     };
+    /* True while the mode is pinned (green key). Widgets that rotate content internally use it to keep going. */
+    ctx.isPinned = function () { return !!(control.isPinned && control.isPinned()); };
     ctx.rand = function (n) { return Math.floor(ctx.rng() * n); };
     ctx.pick = function (arr) { return arr[ctx.rand(arr.length)]; };
 
     /* Frame loop for `seconds` of unpaused time at `fps`. draw(t, frame) renders into ctx.fb;
      * returning 'stop' ends the loop early. Resolves with the elapsed seconds. */
     ctx.loop = async function (seconds, fps, draw, opts) {
-      var start = control.activeNow(), frame = 0, interval = 1000 / fps, t = 0, fixed = !!(opts && opts.fixed);
+      var start = control.activeNow(), frame = 0, interval = 1000 / Math.min(fps, ctx.fpsCap), t = 0, fixed = !!(opts && opts.fixed);
       for (;;) {
         t = (control.activeNow() - start) / 1000;
         // Pinned mode ("fijar"): the duration is treated as infinite, centrally for every widget. Unpinning ends the
         // loop at once if the duration already elapsed. `fixed` loops (one-shot content) never extend.
         if (t >= seconds && (fixed || !(control.isPinned && control.isPinned()))) break;
-        if (draw(t, frame++) === 'stop') break;
+        var t0 = o.onDraw ? clockMs() : 0;
+        var res = draw(t, frame++);
+        if (o.onDraw) o.onDraw(clockMs() - t0);
+        if (res === 'stop') break;
         ctx.present();
         await control.sleep(interval);
       }
@@ -100,10 +115,18 @@
     ctx.offline = async function (title, seconds) {
       var amber = 0xffb020, dim = 0x806010;
       var cx = Math.floor(fb.w / 2), cy = Math.floor(fb.h * 0.30);
+      var compact = fb.h < 70; // performance-mode grids: no glyph, just three lines that fit
+      var msgY = cy + 24, msgH = Math.max(10, Math.min(30, fb.h - 14 - msgY));
       await ctx.loopFixed(seconds || 5, 4, function (t) {
         fb.clear(0);
         var blink = Math.floor(t * 2) % 2 === 0;
         var c = blink ? amber : dim;
+        if (compact) {
+          ctx.drawFit(title || ctx.widgetName, { fonts: ['7x14B', '6x13', '5x8'], x: 0, y: 2, w: fb.w, h: 14, align: 'center', color: 0x9090a0, maxScale: 1 });
+          ctx.drawFit('Sin conexión', { fonts: ['9x18B', '7x14B', '6x13'], x: 4, y: 16, w: fb.w - 8, h: Math.max(10, fb.h - 16 - 12), align: 'center', valign: 'middle', color: c, maxScale: 1 });
+          ctx.drawFit('Reintentando…', { fonts: ['5x8'], x: 2, y: fb.h - 9, w: fb.w - 4, h: 8, align: 'center', color: 0x707080, maxScale: 1 });
+          return;
+        }
         // simple "no signal" glyph: three arcs, a dot and a slash
         for (var r = 5; r <= 15; r += 5) {
           for (var a = -2.4; a <= -0.74; a += 0.05) {
@@ -113,7 +136,7 @@
         fb.fillCircle(cx, cy + 8, 1, c);
         fb.line(cx - 13, cy - 6, cx + 13, cy + 12, 0xff4040);
         ctx.drawFit(title || ctx.widgetName, { fonts: ['9x18B', '7x14B', '5x8'], x: 0, y: 3, w: fb.w, h: 18, align: 'center', color: 0x9090a0, maxScale: 1 });
-        ctx.drawFit('Sin conexión', { fonts: ['9x18B', '7x14B'], x: 4, y: cy + 24, w: fb.w - 8, h: 30, align: 'center', color: amber, maxScale: 2 });
+        ctx.drawFit('Sin conexión', { fonts: ['9x18B', '7x14B'], x: 4, y: msgY, w: fb.w - 8, h: msgH, align: 'center', color: amber, maxScale: msgH >= 28 ? 2 : 1 });
         ctx.drawFit('Reintentando en la próxima vuelta', { fonts: ['5x8'], x: 4, y: fb.h - 11, w: fb.w - 8, h: 9, align: 'center', color: 0x707080, maxScale: 1 });
       });
     };

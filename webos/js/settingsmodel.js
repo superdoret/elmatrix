@@ -46,6 +46,8 @@
     this.onAsync = (opts && opts.onAsync) || function () {};          // a search finished later: the view must be redrawn
     this.timers = { set: (opts && opts.setTimeout) || function (f, ms) { return setTimeout(f, ms); }, clear: (opts && opts.clearTimeout) || function (t) { clearTimeout(t); } };
     this.debounceMs = opts && opts.debounceMs !== undefined ? opts.debounceMs : 350;
+    this.getPerfSummary = (opts && opts.getPerfSummary) || function () { return []; };   // [{id, name, avg, max, samples}] heaviest first
+    this.resetPerf = (opts && opts.resetPerf) || function () {};                      // resetPerf(id) or resetPerf() for all
     this.today = (opts && opts.today) || function () { return new Date(); };
     this.stack = [{ type: 'main', cursor: 0 }];
   }
@@ -108,6 +110,7 @@
       cat.GLOBAL_FIELDS.forEach(function (f) { rows.push({ kind: 'field', scope: 'global', field: f }); });
       rows.push({ kind: 'level' });
       cat.WIDGETS.forEach(function (w) { rows.push({ kind: 'widget', widget: w }); });
+      rows.push({ kind: 'perf' });
       rows.push({ kind: 'action', action: 'reset', label: 'Restablecer valores' });
       rows.push({ kind: 'action', action: 'close', label: 'Cerrar' });
     } else if (screen.type === 'widget') {
@@ -121,6 +124,12 @@
       list.forEach(function (v, i) { rows.push({ kind: 'item', index: i, label: self.itemLabel(f, v) }); });
       if (list.length < (f.max || 20)) rows.push({ kind: 'action', action: 'add', label: '+ Añadir' });
       if (f.restore) rows.push({ kind: 'action', action: 'restore', label: screen.confirmRestore ? '¿Seguro? OK para restaurar la lista original' : 'Restaurar lista original' });
+      rows.push({ kind: 'action', action: 'back', label: 'Volver' });
+    } else if (screen.type === 'perf') {
+      var sum = this.getPerfSummary();
+      sum.forEach(function (m) { rows.push({ kind: 'perfitem', id: m.id, label: m.name, m: m }); });
+      if (!sum.length) rows.push({ kind: 'info', label: 'Aún no hay medidas: deja pasar los modos un rato' });
+      rows.push({ kind: 'action', action: 'perfreset', label: 'Reiniciar todas las medidas' });
       rows.push({ kind: 'action', action: 'back', label: 'Volver' });
     } else if (screen.type === 'picker') {
       screen.filters.forEach(function (f, i) { rows.push({ kind: 'filter', index: i, filter: f }); });
@@ -167,6 +176,11 @@
       } else if (row.kind === 'enabled') {
         o.label = 'Activado'; o.value = self.settings.widgets[row.widgetId].enabled ? 'Sí' : 'No';
         o.adjustable = true;
+      } else if (row.kind === 'perf') {
+        var nm = self.getPerfSummary().length;
+        o.label = 'Rendimiento por modo'; o.value = nm ? nm + (nm === 1 ? ' modo medido' : ' modos medidos') : 'sin medidas'; o.more = true;
+      } else if (row.kind === 'perfitem') {
+        o.label = row.label; o.value = row.m.avg.toFixed(1) + ' ms · máx ' + Math.round(row.m.max) + ' · ' + row.m.samples + ' fotogramas';
       } else if (row.kind === 'filter') {
         o.label = row.filter.label; o.value = self._filterLabel(row.filter); o.adjustable = true;
       } else if (row.kind === 'query') {
@@ -183,7 +197,11 @@
       hint = cur && cur.kind === 'widget'
         ? 'OK: activar o desactivar  ·  Derecha: opciones  ·  Atrás: cerrar'
         : 'Arriba/Abajo: mover  ·  Izquierda/Derecha: cambiar  ·  Atrás: cerrar';
-      if (cur && cur.kind === 'field' && cur.field.help) hint = cur.field.help + '  ·  Atrás: cerrar';
+      if (cur && cur.kind === 'perf') hint = 'OK o Derecha: ver el coste medio de cada modo  ·  Atrás: cerrar';
+      else if (cur && cur.kind === 'field') {
+        var fo = cur.field.type === 'select' ? this._optionOf(cur.field, this._store(cur)[cur.field.key]) : null;
+        if (fo && fo.description) hint = fo.description; else if (cur.field.help) hint = cur.field.help;
+      }
     } else if (s.type === 'widget') {
       title = cat.byId(s.id).name;
       hint = 'OK o Izquierda/Derecha: cambiar  ·  Atrás: volver';
@@ -197,6 +215,10 @@
     } else if (s.type === 'folder') {
       title = cat.byId(s.widgetId).name + ': ' + this._field(s.widgetId, s.key).label + ' ' + folderText(s.path);
       hint = 'OK: entrar o elegir  ·  Atrás: subir o salir';
+    } else if (s.type === 'perf') {
+      title = 'Rendimiento por modo';
+      hint = 'Ordenado de más a menos coste (ms por fotograma: dibujo + pantalla)  ·  OK en un modo: reiniciar su medida  ·  Atrás: volver';
+      counter = 'estimación, no es CPU real';
     } else if (s.type === 'picker') {
       title = s.title;
       hint = 'OK: elegir  ·  Izquierda/Derecha: cambiar filtro o saltar de página  ·  Atrás: volver';
@@ -205,6 +227,11 @@
       if (s.status === 'idle' && s.provider.minChars) counter = 'Escribe al menos ' + s.provider.minChars + ' letras';
     }
     return { mode: 'menu', title: title, rows: out, cursor: s.cursor, hint: hint, type: s.type, counter: counter, status: s.type === 'picker' ? s.status : '' };
+  };
+
+  SettingsModel.prototype._optionOf = function (field, value) {
+    for (var i = 0; i < field.options.length; i++) if (field.options[i].value === value) return field.options[i];
+    return null;
   };
 
   SettingsModel.prototype._filterLabel = function (filter) {
@@ -472,6 +499,8 @@
           this.setPin(!this.getPin()); return { type: 'redraw' };
         } else if (row.kind === 'enabled') {
           var ws = this.settings.widgets[row.widgetId]; ws.enabled = !ws.enabled; this._changed(); return { type: 'redraw' };
+        } else if (row.kind === 'perf' && dir > 0) {
+          return this._ok(row, s);
         } else if (row.kind === 'widget' && dir > 0) {
           this.stack.push({ type: 'widget', id: row.widget.id, cursor: 0 }); return { type: 'redraw' };
         }
@@ -536,6 +565,8 @@
     var self = this;
     if (row.kind === 'pin') { this.setPin(!this.getPin()); return { type: 'redraw' }; }
     if (row.kind === 'level') return this._setLevel(5, true);
+    if (row.kind === 'perf') { this.stack.push({ type: 'perf', cursor: 0 }); return { type: 'redraw' }; }
+    if (row.kind === 'perfitem') { this.resetPerf(row.id); this._clampCursor(s); return { type: 'redraw', toast: 'Medida de «' + row.label + '» reiniciada' }; }
     if (row.kind === 'widget') {
       var ws = this.settings.widgets[row.widget.id]; ws.enabled = !ws.enabled; this._changed(); return { type: 'redraw' };
     }
@@ -589,6 +620,7 @@
           this._changed();
           return { type: 'redraw', toast: 'Lista original restaurada' };
         }
+        case 'perfreset': this.resetPerf(); s.cursor = 0; return { type: 'redraw', toast: 'Medidas reiniciadas' };
         case 'back': this._pop(); return { type: 'redraw' };
         case 'close': return { type: 'close' };
         case 'runnow': return { type: 'runNow', id: row.widgetId };

@@ -44,13 +44,20 @@
   var settings = store.data;
   // ?set=pixelart.style:scene,clock.show_date:false  -> temporary overrides (not saved)
   (params.get('set') || '').split(',').forEach(function (pair) {
-    var m2 = /^(\w+)\.(\w+):(.*)$/.exec(pair), w = m2 && E.catalog.byId(m2[1]);
+    var m2 = /^(\w+)\.(\w+):(.*)$/.exec(pair);
+    if (!m2) return;
+    if (m2[1] === 'global') { // global.perf_mode:minimo,global.perf_overlay:true
+      E.catalog.GLOBAL_FIELDS.forEach(function (f) { if (f.key === m2[2]) settings.global[f.key] = E.settings.coerceField(f, m2[3]); });
+      return;
+    }
+    var w = E.catalog.byId(m2[1]);
     if (!w) return;
     w.fields.forEach(function (f) {
       if (f.key === m2[2]) settings.widgets[w.id].config[f.key] = E.settings.coerceField(f, f.type === 'list' ? m2[3].split(';') : m2[3]);
     });
   });
   var renderer, fonts, scheduler, net, model, audio = null, media = null;
+  var stats = new E.perf.PerfStats(), perfEl = document.getElementById('perf'), perfLevel = null;
   var lastToastId = null, settingsOpen = false, hintTimer = null, toastTimer = null, pausedByVisibility = false;
 
   function realFetch(url, opts) {
@@ -95,6 +102,33 @@
       x.onload = function () { try { el.textContent = 'v' + JSON.parse(x.responseText).version; } catch (e) { /* leave empty */ } renderCredit(); };
       x.send(null);
     } catch (e2) { /* leave empty */ }
+  }
+
+  // ---- performance: overlay ("Mostrar rendimiento") and performance mode ("Modo rendimiento") ----
+  var perfLastText = '';
+  function updatePerfOverlay() {
+    if (!perfEl || perfEl.hidden) return;
+    var text = E.perf.formatLine(stats.snapshot());
+    if (text !== perfLastText) { perfLastText = text; perfEl.textContent = text; } // one DOM write per second, only when it changed
+  }
+  /* Apply the saved performance settings live: overlay on/off; level -> LED columns/look (re-layout) and a widget restart. */
+  function applyPerf() {
+    var g = settings.global, lv = E.perf.level(g.perf_mode);
+    if (perfEl) { perfEl.hidden = !g.perf_overlay; if (g.perf_overlay) updatePerfOverlay(); }
+    if (lv !== perfLevel) {
+      var first = perfLevel === null;
+      perfLevel = lv;
+      if (renderer && renderer.setProfile(lv.cols, lv.style) && !first && scheduler) scheduler.skip(); // the framebuffer changed size: restart the mode
+    }
+  }
+  function startPerfTimer() {
+    var last = Date.now();
+    setInterval(function () {
+      var now = Date.now();
+      stats.addLag(now - last - 1000); last = now;
+      stats.roll();
+      updatePerfOverlay();
+    }, 1000);
   }
 
   // ---- overlay helpers ----
@@ -176,7 +210,8 @@
 
   function openSettings() {
     model = new E.settingsmodel.SettingsModel(settings, {
-      onChange: function () { store.save(); applyAudio(); updateSoundHint(); },
+      onChange: function () { store.save(); applyAudio(); updateSoundHint(); applyPerf(); },
+      getPerfSummary: function () { return stats.modeSummary(); }, resetPerf: function (id) { stats.reset(id); },
       getPin: function () { return scheduler.pinned; }, setPin: function (on) { scheduler.setPin(on); },
       // folder browser of the NAS modes: fresh listing every time (ttl 0), redraw when it arrives
       loadListing: function (url) { return net.getJson(url, 0); },
@@ -221,6 +256,11 @@
     else if (action === 'togglePause') scheduler.togglePause();
     else if (action === 'togglePin') scheduler.togglePin();
     else if (action === 'openSettings') openSettings();
+    else if (action === 'togglePerf') {
+      settings.global.perf_overlay = !settings.global.perf_overlay;
+      store.save(); applyPerf();
+      showToast(settings.global.perf_overlay ? 'Rendimiento: visible' : 'Rendimiento: oculto', scheduler.paused);
+    }
     else if (action === 'toggleMusic') {
       settings.global.music_enabled = !settings.global.music_enabled;
       store.save(); applyAudio(); updateSoundHint();
@@ -243,6 +283,7 @@
       fb: fb, fonts: fonts, cfg: cfg, control: control, net: net, rng: rng, audio: audio,
       media: media, nasUrl: settings.global.nas_url,
       present: function () { renderer.markDirty(); },
+      quality: perfLevel.quality, fpsCap: perfLevel.fpsCap, onDraw: function (ms) { stats.addDraw(ms); },
       save: function () { store.save(); },
       name: E.catalog.byId(id).name.toUpperCase(),
       nowMs: function () { return Date.now() + timeOffset; }
@@ -270,12 +311,14 @@
   function onEvent(type, data) {
     if (type === 'start') {
       var w = E.catalog.byId(data);
+      stats.setMode(data, w ? w.name : data);
       if (w && !settingsOpen && data !== lastToastId) showToast(w.name, scheduler.paused); // a pinned re-run is not announced again
       lastToastId = data;
     } else if (type === 'pin') {
       var pinEl = document.getElementById('pin'), cw = scheduler.current && E.catalog.byId(scheduler.current);
       if (pinEl) pinEl.hidden = !data;
-      showToast(data ? 'Modo fijado: ' + (cw ? cw.name : 'actual') : 'Modo libre: sigue la rotación', scheduler.paused);
+      var cwd = scheduler.current && E.widgets[scheduler.current];
+      showToast(data ? 'Modo fijado: ' + (cw ? cw.name : 'actual') + (cwd && cwd.pinRotatesInternally ? ' (las escenas siguen rotando)' : '') : 'Modo libre: sigue la rotación', scheduler.paused);
       if (settingsOpen) renderSettings();
     } else if (type === 'gap') { renderer.fb.clear(0); renderer.markDirty(); }
     else if (type === 'pause') { if (data) showToast('Pausado  (Amarillo para continuar)', true, 'paused'); else { toast.hidden = true; } }
@@ -284,7 +327,9 @@
   }
 
   function boot() {
-    renderer = new E.renderer.Renderer(canvas, E.fb);
+    var lv0 = E.perf.level(settings.global.perf_mode);
+    renderer = new E.renderer.Renderer(canvas, E.fb, lv0.cols, lv0.style);
+    renderer.onRender = function (ms, painted) { stats.addRender(ms, painted); };
     net = new E.net.Net({ fetch: realFetch, now: function () { return Date.now(); } });
     media = E.media.createMedia({ doc: document });
     scheduler = new E.scheduler.Scheduler({
@@ -293,6 +338,8 @@
       getOrder: function () { return settings.global.order; },
       runWidget: runWidget, onEvent: onEvent, rng: rng
     });
+    applyPerf();
+    startPerfTimer();
     renderer.start();
     fillVersion();
     initAudio();
@@ -318,7 +365,7 @@
       else model.handleKey(tok);
     });
     if (params.get('keys')) renderSettings();
-    window.__elmatrix = { scheduler: scheduler, renderer: renderer, audio: audio, model: function () { return model; } }; // test hook
+    window.__elmatrix = { stats: stats, scheduler: scheduler, renderer: renderer, audio: audio, model: function () { return model; } }; // test hook
     showHint();
     scheduler.start();
   }

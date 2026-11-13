@@ -4,6 +4,7 @@
   var E = g.ELM = g.ELM || {};
   var STATIONS = E.stations || require('./music/stations.js');
   var DATA = E.data || require('./data.js'); // default phrases and words
+  var PERF = E.perf || require('./perf.js');  // performance levels
 
   function opts() {
     var out = [];
@@ -108,9 +109,9 @@
         { key: 'duration', label: 'Duración de la visita (segundos)', type: 'number', def: 60, min: 10, max: 600, step: 5,
           help: 'Cuánto dura cada visita; la siguiente sigue con el próximo titular.' }
       ] },
-    { id: 'pixelart', name: 'Pixel art', description: 'Escena de día y noche, Navidad o un Snake que juega solo.', category: 'Entretenimiento', network: false, def_enabled: true,
+    { id: 'pixelart', name: 'Pixel art', description: 'Escena de día y noche o un Snake que juega solo.', category: 'Entretenimiento', network: false, def_enabled: true,
       fields: [
-        { key: 'style', label: 'Estilo', type: 'select', def: 'random', options: opts(['scene', 'Escena'], ['snake', 'Snake'], ['navidad', 'Navidad'], ['random', 'Al azar']) },
+        { key: 'style', label: 'Estilo', type: 'select', def: 'random', options: opts(['scene', 'Escena'], ['snake', 'Snake'], ['random', 'Al azar']) },
         { key: 'show_clock', label: 'Mostrar hora', type: 'bool', def: true },
         duration(20)
       ] },
@@ -174,7 +175,11 @@
     { key: 'christmas_source', label: 'Música en Navidad', type: 'select', def: 'carols',
       options: opts(['carols', 'Villancicos (incluidos)'], ['radio', 'Radio: Christmas Lounge (lounge navideño)']) },
     { key: 'nas_url', label: 'Servidor NAS', type: 'text', format: 'url', def: '',
-      help: 'Dirección del servidor de fotos, por ejemplo http://192.168.18.10:8099' }
+      help: 'Dirección del servidor de fotos, por ejemplo http://192.168.18.10:8099' },
+    { key: 'perf_mode', label: 'Modo rendimiento', type: 'select', def: 'normal',
+      options: PERF.ORDER.map(function (id) { return { value: id, label: PERF.LEVELS[id].label, description: PERF.LEVELS[id].description }; }) },
+    { key: 'perf_overlay', label: 'Mostrar rendimiento', type: 'bool', def: false,
+      help: 'Muestra abajo, en el centro, los fotogramas por segundo, el coste por fotograma, la carga estimada y la memoria. La tecla INFO también lo activa.' }
   ];
 
   function byId(id) {

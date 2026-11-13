@@ -42,9 +42,9 @@
     createPool: createPool, explode: explode, stepParticles: stepParticles, GRAVITY: GRAVITY,
     run: async function (ctx) {
       var fb = ctx.fb, FB = ctx.FB, w = ctx.w, h = ctx.h, i;
-      var pool = createPool(520), rockets = [], last = 0, nextLaunch = 0.4;
-      var groundY = h - 4, stars = [], bld = [];
-      for (i = 0; i < 50; i++) stars.push({ x: ctx.rand(w), y: ctx.rand(Math.floor(h * 0.6)), p: ctx.rand(7) });
+      var pool = createPool(ctx.count(520, 120)), rockets = [], last = 0, nextLaunch = 0.4;
+      var groundY = h - 4, stars = [], bld = [], n50;
+      for (i = 0, n50 = ctx.count(50, 10); i < n50; i++) stars.push({ x: ctx.rand(w), y: ctx.rand(Math.floor(h * 0.6)), p: ctx.rand(7) });
       for (var x = 0; x < w;) {
         var bw = 8 + ctx.rand(12), bh = 8 + ctx.rand(Math.floor(h * 0.22));
         bld.push({ x: x, w: bw, h: bh, seed: ctx.rand(100) });
@@ -65,7 +65,7 @@
           r.y += r.vy * dt; r.vy += 20 * dt;
           fb.setPixel(r.x, r.y, 0xffe8b0); fb.setPixel(r.x, r.y + 1, 0xff9030); fb.setPixel(r.x, r.y + 2, 0x703010);
           if (r.y <= r.top || r.vy > -12) {
-            explode(pool, r.x, r.y, 80 + ctx.rand(60), r.hue, ctx.rng, ctx.rng() < 0.3);
+            explode(pool, r.x, r.y, ctx.count(80 + ctx.rand(60), 20), r.hue, ctx.rng, ctx.rng() < 0.3);
             rockets.splice(i, 1);
           }
         }

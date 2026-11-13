@@ -36,7 +36,8 @@
       case 'left': case 'rewind': return 'prev';
       case 'yellow': case 'play': case 'pause': return 'togglePause';
       case 'ok': case 'red': return 'openSettings';
-      case 'info': case 'up': case 'down': return 'showHint';
+      case 'info': return 'togglePerf';
+      case 'up': case 'down': return 'showHint';
       case 'green': return 'togglePin';
       case 'blue': return 'toggleMusic';
       default: return null;

@@ -30,12 +30,12 @@ Fix and extend the webOS TV app (`webos/`) after the user's first round of real 
 - [x] T23 Cuenta regresiva shows all events (item 4).
 - [x] T24 Forecast city search (item 5).
 - [x] T25 Sports: team search, sport type, more data (item 6).
-- [ ] T26 Pixel art without Christmas (item 7).
-- [ ] T27 Navidad scenes keep rotating under the pin (item 8).
-- [ ] T28 Aquarium fish orientation (item 9).
-- [ ] T29 Performance overlay (item 10).
-- [ ] T30 Performance mode (item 11).
-- [ ] T31 Tests, README, verification pass.
+- [x] T26 Pixel art without Christmas (item 7).
+- [x] T27 Navidad scenes keep rotating under the pin (item 8).
+- [x] T28 Aquarium fish orientation (item 9).
+- [x] T29 Performance overlay (item 10).
+- [x] T30 Performance mode (item 11).
+- [x] T31 Tests, README, verification pass.
 
 ## Route declaration
 Delegated writer (agent a0e6ac3, full context of `webos/`), two batches: A = T21-T25 (settings editors/search), B = T26-T31.
@@ -47,3 +47,6 @@ Delegated writer (agent a0e6ac3, full context of `webos/`), two batches: A = T21
 - Settings schema bumped to `_v: 3` (forecast `place`, sports `team` are structured; old `city`/`team` texts migrate).
 - Free-tier limits of TheSportsDB (key 123) measured live and documented in the README; live checks were partial because of the Cloudflare rate limit (HTTP 429, ~30 req/min).
 - NOT verified: the real TV (remote keys, Chromium 38 rendering, performance), sports widget with live data after the rate limit hit (only canned fixtures were rendered), the time-zone fallback on a real Chromium 38 (only compared against Node's Intl).
+
+- Batch B (T26-T31) implemented, uncommitted. Observed: `node --test` 390/390 green, `npm run build` clean. T26: pixelart has no Christmas code (the tree scene moved into `navidad/scenes-a.js`), saved `navidad` style -> `random`. T27: `pinRotatesInternally` + `ctx.isPinned()`; fake-clock tests (scene change after duration, never ends while pinned, pause freezes, unpin ends visit). T28: sprites mirrored so the head leads; unit test + two 1920x1080 frames viewed (fish move toward their eye). T29: `js/perf.js` stats + overlay + INFO key + "Rendimiento por modo" screen; viewed overlay next to "Fijo". T30: levels normal/ahorro/minimo (192/128/96 columns, fps cap 60/20/12, LED style, quality 1/0.6/0.3), live switch; Navidad scenes box-filtered down on small grids; no Auto level. Frame costs measured in Node (tools/bench-widgets.js) and in headless Chrome (overlay). Screenshots viewed: aquarium x2, overlay, overlay+Fijo, settings rows, perf screen, minimo worldclock/clock/navidad/offline, navidad pinned over time.
+- NOT verified: real TV frame costs (the numbers are from a PC), INFO key code 457 on the real remote, Chromium 38 rendering of the new LED styles, `Uint32Array.fill` polyfill speed on Chromium 38.

@@ -67,8 +67,11 @@ canvas#matrix { display: block; background: #050509; }
 .byline { position: fixed; left: 0; right: 0; bottom: 3.2vh; box-sizing: border-box; padding: 0 3.5%; display: -webkit-flex; display: flex; -webkit-justify-content: space-between; justify-content: space-between; -webkit-flex-wrap: wrap; flex-wrap: wrap; font-size: 1.75vh; line-height: 1.2; letter-spacing: 0.04em; color: rgba(220, 226, 245, 0.55); pointer-events: none; -webkit-user-select: none; user-select: none; z-index: 1; }
 .byline .by-left { text-align: left; }
 .byline .by-right { text-align: right; }
-.byline .by-mid { text-align: center; color: rgba(255, 210, 60, 0.85); font-weight: bold; }
-.byline .by-mid[hidden] { display: none; }
+.byline .by-center { -webkit-flex: 1 1 auto; flex: 1 1 auto; text-align: center; white-space: nowrap; overflow: hidden; }
+.byline .by-pin { color: rgba(255, 210, 60, 0.85); font-weight: bold; margin: 0 0.9em; }
+.byline .by-perf { font-family: monospace; letter-spacing: 0; font-size: 0.92em; color: rgba(150, 230, 190, 0.85); }
+.byline .by-pin[hidden], .byline .by-perf[hidden] { display: none; }
+
 
 /* NAS photos/videos (js/media.js): z-order canvas/byline (1) < media (2) < toast (5) < hints (6) < settings (10).
    Two image buffers crossfade; rotated photos (EXIF) swap width/height on the frame so they still fit the screen. */
