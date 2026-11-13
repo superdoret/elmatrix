@@ -35,6 +35,14 @@
     return { id: str(value.id, 20), name: name, sport: str(value.sport), league: str(value.league), leagueId: str(value.leagueId, 20), country: str(value.country) };
   }
 
+  /* World-clock entries saved by older versions could be a bare label ("Buenos Aires") without a zone: look the zone up in the
+   * city list so the entry works again. Entries that cannot be resolved are kept as they are (the widget and the editor flag them). */
+  function healCity(entry) {
+    var C = E.cities || require('./cities.js'), U = E.util || require('./util.js');
+    var r = C.parseEntry(entry, U.zoneValid);
+    return r.zone && r.healed ? r.label + '|' + r.zone : entry;
+  }
+
   function coerceField(field, value) {
     var def = field.def;
     switch (field.type) {
@@ -60,7 +68,8 @@
       case 'list': {
         if (typeof value === 'string') value = value.split(/\r?\n/);
         if (!Array.isArray(value)) return clone(def);
-        return value.map(function (s) { return String(s).trim().slice(0, field.maxLen || 200); }).filter(Boolean).slice(0, field.max || 20);
+        var items = value.map(function (s) { return String(s).trim().slice(0, field.maxLen || 200); }).filter(Boolean).slice(0, field.max || 20);
+        return field.itemEditor === 'city' ? items.map(healCity) : items;
       }
       case 'place': return coercePlace(value, def);
       case 'team': return coerceTeam(value, def);

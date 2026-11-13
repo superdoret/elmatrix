@@ -6,11 +6,23 @@
 
   function util() { return E.util || require('../util.js'); }
 
-  /* ['Label|Zone'] -> [{label, zone}] keeping only valid IANA zones (max 6). */
+  function cities() { return E.cities || require('../cities.js'); }
+
+  /* Stored entries -> [{label, zone, valid}] in list order, max 6. Nothing is dropped silently: an entry whose zone is missing
+   * or unknown is looked up from its label (older versions stored a bare "Buenos Aires"); if that fails it stays in the list
+   * as {valid: false, zone: null} so the widget can show it as invalid. */
+  function parseEntries(list) {
+    var U = util(), C = cities(), out = [];
+    (list || []).forEach(function (line) {
+      var r = C.parseEntry(line, U.zoneValid);
+      if (r.label) out.push({ label: r.label, zone: r.zone, valid: !!r.zone });
+    });
+    return out.slice(0, 6);
+  }
+
+  /* Only the usable ones (kept for callers that just need clocks). */
   function parseZones(list) {
-    var U = util();
-    return U.parsePairs(list).filter(function (p) { return U.zoneValid(p.value); })
-      .map(function (p) { return { label: p.label, zone: p.value }; }).slice(0, 6);
+    return parseEntries(list).filter(function (e) { return e.valid; }).map(function (e) { return { label: e.label, zone: e.zone }; });
   }
 
   /* Clock reading of `date` in `zone`: {hh, mm, ampm, dayDiff (days vs local date), hour}. */
@@ -37,18 +49,24 @@
 
   var widget = {
     id: 'worldclock', fitLabel: fitLabel,
-    parseZones: parseZones,
+    drawInvalid: function (ctx, z, x0, y0, cellW, cellH) {
+      var pad = 6, left = x0 + pad + 10, w = cellW - pad * 2 - 10;
+      ctx.fb.fillCircle(x0 + pad + 2, y0 + Math.floor(cellH / 2) - 1, 2, 0x70401a);
+      fitLabel(ctx, z.label.toUpperCase(), left, y0, w, Math.max(8, cellH - 12), 'left');
+      ctx.drawText('5x8', 'ZONA NO VÁLIDA', left, y0 + cellH - 11, 0xff9a40, 1);
+    },
+    parseZones: parseZones, parseEntries: parseEntries,
     zoneClock: zoneClock,
     run: async function (ctx) {
       var fb = ctx.fb, FB = ctx.FB, w = ctx.w, h = ctx.h, cfg = ctx.cfg;
-      var zones = parseZones(cfg.zones);
+      var zones = parseEntries(cfg.zones);
       var colors = [0x6cd0ff, 0xffc84a, 0xff7ab8, 0x7dffb0, 0xc49cff, 0xffa060];
       await ctx.loop(cfg.duration, 2, function () {
         var d = ctx.date();
         fb.clear(0);
         ctx.drawText('5x8', 'RELOJ MUNDIAL', 4, 2, 0x707088, 1);
         if (!zones.length) {
-          ctx.drawFit('Sin zonas válidas', { fonts: ['9x18B', '7x14B'], x: 4, y: 0, w: w - 8, h: h, align: 'center', valign: 'middle', color: 0xffb020, maxScale: 2 });
+          ctx.drawFit('Sin ciudades', { fonts: ['9x18B', '7x14B'], x: 4, y: 0, w: w - 8, h: h, align: 'center', valign: 'middle', color: 0xffb020, maxScale: 2 });
           return;
         }
         var cols = zones.length > 3 ? 2 : 1;
@@ -57,8 +75,9 @@
         zones.forEach(function (z, i) {
           var col = Math.floor(i / rowsPer), row = i % rowsPer;
           var x0 = col * cellW, y0 = top + row * cellH, color = colors[i % colors.length];
-          var c = zoneClock(d, z.zone, cfg.format24h, d);
           if (row % 2 === 0) fb.fillRect(x0 + 2, y0, cellW - 4, cellH - 2, 0x0c0c14);
+          if (!z.valid) { widget.drawInvalid(ctx, z, x0, y0, cellW, cellH); return; } // listed, but flagged: never dropped silently
+          var c = zoneClock(d, z.zone, cfg.format24h, d);
           var pad = 6, dayDot = day(c.hour), note = c.dayDiff === 0 ? '' : c.dayDiff > 0 ? 'MAÑANA' : 'AYER';
           var timeStr = c.hh + (Math.floor(d.getTime() / 1000) % 2 ? ':' : ' ') + c.mm;
           fb.fillCircle(x0 + pad + 2, y0 + Math.floor(cellH / 2) - 1, 2, dayDot ? 0xffd23c : 0x6070b0);

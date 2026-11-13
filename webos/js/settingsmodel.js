@@ -95,7 +95,10 @@
   /* Text of one list entry as the list editor shows it. */
   SettingsModel.prototype.itemLabel = function (field, v) {
     var i = String(v).indexOf('|');
-    if (field.itemEditor === 'city') return i < 0 ? String(v) : String(v).slice(0, i);
+    if (field.itemEditor === 'city') {
+      var C = E.cities || require('./cities.js'), U0 = E.util || require('./util.js'), pe = C.parseEntry(v, U0.zoneValid);
+      return pe.label + (pe.zone ? '' : '  (sin zona: elige una ciudad)'); // OK on it opens the city picker to fix it
+    }
     if (field.itemEditor === 'event') {
       var U = E.util || require('./util.js'), name = i < 0 ? String(v) : String(v).slice(0, i), d = i < 0 ? null : U.parseYMD(String(v).slice(i + 1));
       return name + '  ·  ' + (d ? pad2(d.d) + '/' + pad2(d.m) + '/' + d.y : 'fecha inválida');

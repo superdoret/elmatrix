@@ -110,7 +110,40 @@
     return starts.concat(inside);
   }
 
-  var api = { CITIES: CITIES, REGIONS: REGIONS, zones: zones, filter: filter, norm: norm };
+  // English / alternative names people used to type -> the Spanish name in the list
+  var ALIASES = { 'new york': 'Nueva York', 'london': 'Londres', 'moscow': 'Moscú', 'vienna': 'Viena', 'munich': 'Múnich', 'cologne': 'Colonia', 'rome': 'Roma', 'athens': 'Atenas',
+    'lisbon': 'Lisboa', 'brussels': 'Bruselas', 'copenhagen': 'Copenhague', 'prague': 'Praga', 'warsaw': 'Varsovia', 'tokyo': 'Tokio', 'seoul': 'Seúl', 'beijing': 'Pekín', 'peking': 'Pekín',
+    'cairo': 'El Cairo', 'sydney': 'Sídney', 'rio de janeiro': 'Río de Janeiro', 'mexico city': 'Ciudad de México', 'mexico': 'Ciudad de México', 'cdmx': 'Ciudad de México',
+    'los angeles': 'Los Ángeles', 'washington': 'Washington D. C.', 'cape town': 'Ciudad del Cabo', 'johannesburg': 'Johannesburgo', 'new delhi': 'Nueva Delhi', 'istanbul': 'Estambul',
+    'saint petersburg': 'San Petersburgo', 'st petersburg': 'San Petersburgo', 'geneva': 'Ginebra', 'zurich': 'Zúrich', 'florence': 'Florencia', 'venice': 'Venecia', 'milan': 'Milán',
+    'naples': 'Nápoles', 'turin': 'Turín', 'hamburg': 'Hamburgo', 'frankfurt': 'Fráncfort', 'santiago': 'Santiago de Chile', 'panama': 'Ciudad de Panamá', 'guatemala': 'Ciudad de Guatemala',
+    'san juan': 'San Juan (Puerto Rico)', 'san jose': 'San José (Costa Rica)', 'utc': 'Hora universal (UTC)', 'gmt': 'Hora universal (UTC)' };
+
+  /* Zone id for a free-text city label, or null when it matches nothing or is ambiguous (several different zones).
+   * Case, accents and surrounding spaces are ignored; also matches the city part of an IANA id ("Buenos Aires" for
+   * America/Argentina/Buenos_Aires) and common English names. */
+  function resolve(label) {
+    var q = norm(label || '').replace(/\s+/g, ' ').trim();
+    if (!q) return null;
+    if (ALIASES[q]) q = norm(ALIASES[q]);
+    var zonesFound = [], seen = {};
+    CITIES.forEach(function (c) {
+      var n = norm(c.name), bare = n.replace(/\s*\(.*\)\s*$/, ''), idCity = norm(c.zone.split('/').pop().replace(/_/g, ' '));
+      if ((n === q || bare === q || idCity === q) && !seen[c.zone]) { seen[c.zone] = 1; zonesFound.push(c.zone); }
+    });
+    return zonesFound.length === 1 ? zonesFound[0] : null;
+  }
+
+  /* Normalise one stored world-clock entry ("Label|Zone", or only "Label" from older versions) to {label, zone|null, healed}.
+   * A usable zone is kept as it is; a missing or unknown one is looked up from the label. */
+  function parseEntry(entry, zoneOk) {
+    var s = String(entry), i = s.indexOf('|'), label = (i < 0 ? s : s.slice(0, i)).trim(), zone = i < 0 ? '' : s.slice(i + 1).trim();
+    if (zone && zoneOk(zone)) return { label: label, zone: zone, healed: false };
+    var z = resolve(label);
+    return { label: label, zone: z && zoneOk(z) ? z : null, healed: !!(z && zoneOk(z)) };
+  }
+
+  var api = { resolve: resolve, parseEntry: parseEntry, CITIES: CITIES, REGIONS: REGIONS, zones: zones, filter: filter, norm: norm };
   E.cities = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : global);
