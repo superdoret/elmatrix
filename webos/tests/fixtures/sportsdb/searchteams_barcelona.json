@@ -1,0 +1,18 @@
+{
+ "teams": [
+  {
+   "idTeam": "133739",
+   "strTeam": "Barcelona",
+   "strSport": "Soccer",
+   "strLeague": "Spanish La Liga",
+   "idLeague": "4335",
+   "strCountry": "Spain",
+   "strStadium": "Spotify Camp Nou",
+   "strBadge": "https://r2.thesportsdb.com/images/media/team/badge/wq9sir1639406443.png",
+   "strColour1": "#004d98",
+   "strColour2": "#a50044",
+   "strLocation": "Barcelona",
+   "intFormedYear": "1899"
+  }
+ ]
+}

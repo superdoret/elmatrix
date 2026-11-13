@@ -23,6 +23,7 @@ Parámetros de URL útiles para pruebas:
 | `&set=pixelart.style:scene` | Cambia una opción sin guardarla (varias separadas por coma) |
 | `&seed=3` | Azar reproducible |
 | `&hint=0` | Oculta la ayuda de teclas |
+| `&keys=@Reloj_mundial,right,ok` | Abre los ajustes y pulsa teclas del mando (`down`, `ok`, `back`…; `t:texto` escribe; `@Nombre_de_fila` baja hasta esa fila). Sirve para capturas y pruebas |
 | `&music=0` | Desactiva la música (útil para capturas y pruebas) |
 
 ## Línea de créditos
@@ -83,6 +84,37 @@ Modos visuales (no necesitan red): **Navidad** (galería de 15 escenas, ver abaj
 Fotos y videos reales del NAS (necesitan un servidor en el NAS, vienen desactivados): **Fotos familiares**, **Videos familiares** y **Navidad en video** (ver abajo).
 
 **Noticias** (titulares de Google Noticias por tema; también necesita el servidor del NAS y viene desactivado, ver abajo).
+
+### Listas y buscadores en Ajustes (todo con el mando)
+
+Los ajustes comparten tres piezas, todas manejables solo con el mando:
+
+- **Editor de listas** (Frases positivas, Palabra, Reloj mundial, Cuenta regresiva): cada elemento se edita con OK, **Amarillo** lo borra, **+ Añadir** crea uno nuevo y Izquierda/Derecha saltan de 10 en 10 en listas largas (arriba a la derecha se ve el total y la posición, por ejemplo `252 elementos · 14/252`). En las listas con valores originales aparece **Restaurar lista original**; pide una segunda confirmación (OK de nuevo) y cualquier otra tecla la cancela.
+- **Buscador** (ciudades del reloj mundial, ciudad del pronóstico, equipo de deportes): una fila de filtro (región o deporte, con Izquierda/Derecha), una fila **Buscar** (OK abre el teclado en pantalla; los resultados se actualizan mientras escribes) y la lista de resultados. Muestra **Buscando…**, **Sin resultados** o **Sin conexión** según el caso.
+- **Selector de fecha** (Cuenta regresiva): tres columnas día / mes / año; Izquierda/Derecha cambian de columna y Arriba/Abajo el valor. Nunca deja una fecha imposible (31 de febrero se ajusta solo).
+
+| Widget | Qué se edita |
+|--------|--------------|
+| Frases positivas | **Lista de frases** (hasta 300, 160 caracteres cada una). Valores originales: las 56 de siempre. Si la lista queda vacía se usan las originales |
+| Palabra | **Lista de palabras** (hasta 600). Valores originales: las 252 de siempre. Si queda vacía se usan las originales |
+| Reloj mundial | **Ciudades**: se elige de una lista incorporada de 266 ciudades en español, agrupadas por región y en orden alfabético (con filtro por región y por texto). Hasta 6. Por defecto Barcelona, Rosario y Tokio |
+| Cuenta regresiva | **Eventos**: nombre (teclado) + fecha (selector). Se muestran **todos**, ordenados por fecha |
+| Pronóstico | **Ciudad**: búsqueda mundial con Open-Meteo (nombre, región y país; guarda coordenadas y zona horaria) |
+| Deportes | **Equipo**: filtro de deporte (en español) + búsqueda por nombre |
+
+Los ajustes guardados con versiones anteriores siguen funcionando: la ciudad de texto del pronóstico se convierte una vez en una ciudad con coordenadas (se busca sola la primera vez que el widget se muestra con red), el equipo guardado como texto se busca y se recuerda con su identificador, y las listas de zonas y eventos conservan su formato `Nombre|Zona` / `Nombre|AAAA-MM-DD`.
+
+Horas del reloj mundial en webOS 3 (Chromium 38): no se confía en `Intl` para zonas horarias, así que **las 266 ciudades** (169 zonas IANA distintas) usan la tabla propia de `js/zones.js` (desplazamientos y reglas de horario de verano UE, EE. UU., Australia, Nueva Zelanda, Chile, Israel y Egipto). Una prueba compara la tabla con `Intl` de Node para todas las ciudades durante 2026 y 2027, con muestreo horario alrededor de los cambios de hora. Quedaron fuera las zonas con reglas que la tabla no modela (Marruecos, Cuba, Líbano, Groenlandia, Azores…).
+
+### Cuenta regresiva: muchos eventos
+
+Hasta 4 eventos caben en la misma pantalla; con más se muestran **de 5 en 5**, con un indicador `1/3` arriba a la derecha, cambiando de página cada 6 segundos. El widget dura como mínimo lo necesario para enseñar todas las páginas (aunque la **Duración** configurada sea menor). Los eventos pasados solo se ocultan si **Mostrar eventos pasados** está en No (se indica `+N ocultos`); un evento con fecha inválida se muestra al final como «FECHA INVÁLIDA» en vez de desaparecer; los de la misma fecha mantienen el orden de la lista.
+
+### Deportes
+
+Se muestra, por páginas de 5 segundos con indicador `1/4`: **últimos resultados** (con marcador, en verde/amarillo/rojo según ganó, empató o perdió el equipo), **próximos partidos** (fecha y hora local), **clasificación** de su liga (siempre incluye al equipo) y **ficha** (estadio, liga, país, deporte, posición). La clave de API por defecto es `123` (la clave `3` antigua se convierte en `123`).
+
+Limitaciones de la capa gratuita de TheSportsDB (medidas con la clave `123`): `eventslast` y `eventsnext` devuelven **1 partido** cada uno; para completar se usan también los últimos y próximos partidos de la liga del equipo (`eventspastleague` y `eventsnextleague`, filtrados por equipo), así que normalmente se ven 2 resultados y 1-2 próximos; la clasificación trae solo las **5 primeras** filas; `all_sports.php` devuelve solo Fútbol y Automovilismo (la lista de deportes del buscador incluye también los habituales, con nombre en español); la búsqueda de equipos devuelve **un solo equipo** por consulta; y hay un límite de unas 30 peticiones por minuto (Cloudflare responde 429). Con límite alcanzado el widget muestra lo que consiguió o «Sin conexión» y reintenta en la siguiente vuelta; los datos se guardan en caché (equipo 24 h, partidos 10 min, clasificación 1 h).
 
 ### Reloj Tetris
 
