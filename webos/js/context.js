@@ -15,6 +15,8 @@
     };
 
     ctx.audio = o.audio || null;
+    /* Persist settings the widget changed on its own config (e.g. a migrated city). */
+    ctx.saveSettings = function () { if (o.save) { try { o.save(); } catch (e) { /* storage unavailable */ } } };
     /* Ask for a music track (e.g. 'christmas'). The app restores the default track when the widget ends. */
     ctx.requestTrack = function (name) { if (ctx.audio) { try { ctx.audio.setTrack(name); } catch (e) { /* silent */ } } };
 

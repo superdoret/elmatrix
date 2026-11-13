@@ -155,7 +155,7 @@ const fonts = {};
 ['tom-thumb', '5x8', '6x13', '7x14B', '9x18B', '10x20'].forEach(n => { fonts[n] = parseBDF(fs.readFileSync(path.join(__dirname, '..', 'assets', 'fonts', n + '.bdf'), 'utf8')); });
 const fx = n => JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', n + '.json'), 'utf8'));
 const net = { getJson(url) {
-  const map = [['coingecko', 'coingecko'], ['dolarapi', 'dolarapi'], ['geocoding', 'geocode'], ['open-meteo', 'forecast'], ['searchteams', 'sports-teams'], ['eventslast', 'sports-last'], ['eventsnext', 'sports-next']];
+  const map = [['coingecko', 'coingecko'], ['dolarapi', 'dolarapi'], ['geocoding', 'geocode'], ['open-meteo', 'forecast'], ['lookupteam', 'sports-teams'], ['searchteams', 'sports-teams'], ['eventslast', 'sports-last'], ['eventspastleague', 'sportsdb/eventspastleague'], ['eventsnextleague', 'sportsdb/eventsnextleague'], ['eventsnext', 'sports-next'], ['lookuptable', 'sportsdb/lookuptable']];
   for (const [k, f] of map) if (url.includes(k)) return Promise.resolve(fx(f));
   return Promise.reject(new Error('unexpected ' + url));
 } };
@@ -178,21 +178,24 @@ function harness(id, over, pinned) {
 const ALL = [['clock'], ['tetris'], ['worldclock'], ['countdown'], ['rates'], ['forecast'], ['sports'], ['word'], ['pixelart', { style: 'scene' }], ['pixelart', { style: 'snake' }], ['pixelart', { style: 'navidad' }],
   ['matrixrain'], ['fireplace'], ['aquarium'], ['fireworks'], ['plasma'], ['life'], ['starfield'], ['visualizer']];
 
+// Widgets that page through all their content are never shorter than pages x seconds, whatever the configured duration.
+const PAGED_EXTRA = { sports: 20000, countdown: 0 };
 ALL.forEach(([id, over]) => {
   const name = id + (over ? ':' + over.style : '');
+  const extra = PAGED_EXTRA[id] || 0;
   test('pin: ' + name + ' keeps running past its duration, then ends when unpinned', async () => {
     const h = harness(id, over, true);
     await run(h.clock, 6000);
     assert.strictEqual(h.isDone(), false, name + ' must still be running (duration 1 s, pinned 6 s)');
     assert.strictEqual(h.err(), null);
     h.sch.pinned = false;
-    await run(h.clock, 1200);
+    await run(h.clock, 1200 + extra);
     assert.strictEqual(h.isDone(), true, name + ' ends right after unpinning');
     assert.strictEqual(h.err(), null);
   });
   test('control: ' + name + ' ends at its duration when not pinned', async () => {
     const h = harness(id, over, false);
-    await run(h.clock, 2500);
+    await run(h.clock, 2500 + extra);
     assert.strictEqual(h.isDone(), true, name);
   });
 });

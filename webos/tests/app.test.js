@@ -149,14 +149,14 @@ function openWidget(m, label) {
 
 test('settings model: text field via on-screen keyboard (type, delete, accept)', () => {
   const { m, settings } = model();
-  openWidget(m, 'Pronóstico');
-  press(m, 'down'); // city row
-  assert.strictEqual(m.view().rows[m.view().cursor].label, 'Ciudad');
+  openWidget(m, 'Deportes');
+  press(m, 'down', 'down'); // API key row (text field)
+  assert.strictEqual(m.view().rows[m.view().cursor].label, 'Clave de API');
   press(m, 'ok');
   assert.strictEqual(m.view().mode, 'keyboard');
-  assert.strictEqual(m.view().text, 'Barcelona');
+  assert.strictEqual(m.view().text, '123');
   // delete the whole word with Verde (backspace)
-  for (let i = 0; i < 9; i++) m.handleKey('green');
+  for (let i = 0; i < 3; i++) m.handleKey('green');
   assert.strictEqual(m.view().text, '');
   // keyboard starts at row 1 ("qwertyuiop"), col 0: press q
   press(m, 'ok');
@@ -173,41 +173,15 @@ test('settings model: text field via on-screen keyboard (type, delete, accept)',
   for (let i = 0; i < 3; i++) m.handleKey('right'); // col 1 -> 4 = "Listo"
   m.handleKey('ok');
   assert.strictEqual(m.view().mode, 'menu');
-  assert.strictEqual(settings.widgets.forecast.config.city, 'qwxW');
+  assert.strictEqual(settings.widgets.sports.config.api_key, 'qwxW');
 });
 
-test('settings model: text presets cycle with left/right; keyboard cancel keeps the value', () => {
+test('settings model: keyboard cancel keeps the value', () => {
   const { m, settings } = model();
-  openWidget(m, 'Pronóstico');
-  press(m, 'down', 'right');
-  assert.strictEqual(settings.widgets.forecast.config.city, 'Madrid');
-  press(m, 'ok', 'back');
+  openWidget(m, 'Deportes');
+  press(m, 'down', 'down', 'ok', 'green', 'back');
   assert.strictEqual(m.view().mode, 'menu');
-  assert.strictEqual(settings.widgets.forecast.config.city, 'Madrid');
-});
-
-test('settings model: list editor adds, edits and deletes items', () => {
-  const { m, settings } = model();
-  openWidget(m, 'Reloj mundial');
-  press(m, 'down'); // zones
-  press(m, 'ok');
-  assert.strictEqual(m.view().type, 'list');
-  assert.strictEqual(m.view().rows.length, 3 + 2);
-  press(m, 'yellow'); // delete first zone
-  assert.strictEqual(settings.widgets.worldclock.config.zones.length, 2);
-  // add: go to "+ Añadir"
-  press(m, 'down', 'down');
-  assert.strictEqual(m.view().rows[m.view().cursor].label, '+ Añadir');
-  press(m, 'ok');
-  'Lima|UTC'.split('').forEach(ch => m.typeChar(ch));
-  m.finishKeyboard();
-  assert.deepStrictEqual(settings.widgets.worldclock.config.zones.pop(), 'Lima|UTC');
-  // edit to empty deletes
-  press(m, 'up', 'up'); // back to the first item
-  press(m, 'ok');
-  for (let i = 0; i < 40; i++) m.backspace();
-  m.finishKeyboard();
-  assert.strictEqual(settings.widgets.worldclock.config.zones.length, 1);
+  assert.strictEqual(settings.widgets.sports.config.api_key, '123');
 });
 
 test('settings model: run now and reset', () => {

@@ -220,7 +220,7 @@ test('migration: a pre-schema-2 stored "dronezone" (just the old default) become
   // saved with the schema marker: an explicit dronezone is respected from now on
   const st = mk(null), a = new S.Store(st);
   a.data.global.music_station = 'dronezone'; a.save();
-  assert.strictEqual(JSON.parse(st.saved)._v, 2);
+  assert.strictEqual(JSON.parse(st.saved)._v, 3);
   assert.strictEqual(new S.Store(mk(st.saved)).data.global.music_station, 'dronezone');
   assert.strictEqual(new S.Store(mk(null)).data.global.music_station, 'kissfm', 'first run');
 });

@@ -116,6 +116,7 @@
   function renderSettings() {
     var v = model.view(), body = document.getElementById('s-body');
     document.getElementById('s-title').textContent = v.title;
+    document.getElementById('s-counter').textContent = v.counter || '';
     document.getElementById('s-hint').textContent = v.hint;
     renderCredit();
     body.textContent = '';
@@ -125,6 +126,12 @@
       t.appendChild(document.createTextNode(v.text));
       var caret = document.createElement('span'); caret.className = 'caret'; t.appendChild(caret);
       body.appendChild(t);
+      if (v.preview) {
+        var pv = document.createElement('div'); pv.className = 'kb-preview';
+        var ps = document.createElement('div'); ps.className = 'status'; ps.textContent = v.preview.status || '\u00a0'; pv.appendChild(ps);
+        v.preview.lines.forEach(function (l) { var ld = document.createElement('div'); ld.textContent = l; pv.appendChild(ld); });
+        body.appendChild(pv);
+      }
       v.rows.forEach(function (row, ri) {
         var rd = document.createElement('div'); rd.className = 'kb-row';
         row.forEach(function (k, ci) {
@@ -137,11 +144,24 @@
       });
       return;
     }
+    if (v.mode === 'date') {
+      var sm = document.createElement('div'); sm.className = 'date-summary'; sm.textContent = v.summary; body.appendChild(sm);
+      var dc = document.createElement('div'); dc.className = 'date-cols';
+      v.cols.forEach(function (c, ci) {
+        var cd = document.createElement('div'); cd.className = 'date-col' + (ci === v.col ? ' focus' : '');
+        [['arr', '\u25b2'], ['lbl', c.label], ['num', c.value], ['arr', '\u25bc']].forEach(function (p) {
+          var d2 = document.createElement('div'); d2.className = p[0]; d2.textContent = p[1]; cd.appendChild(d2);
+        });
+        dc.appendChild(cd);
+      });
+      body.appendChild(dc);
+      return;
+    }
     // Show a window of rows around the cursor so long lists never overflow.
     var max = 11, start = Math.max(0, Math.min(v.cursor - 5, v.rows.length - max));
     v.rows.slice(start, start + max).forEach(function (r) {
       var rd = document.createElement('div');
-      rd.className = 'row' + (r.focus ? ' focus' : '') + (r.kind === 'action' ? ' action' : '') + (r.kind === 'status' ? ' status' : '');
+      rd.className = 'row' + (r.focus ? ' focus' : '') + (r.kind === 'action' ? ' action' : '') + (r.kind === 'status' ? ' status' : '') + (r.kind === 'result' ? ' result' : '');
       var l = document.createElement('span'); l.textContent = r.label;
       rd.appendChild(l);
       if (r.value !== '') {
@@ -160,7 +180,10 @@
       getPin: function () { return scheduler.pinned; }, setPin: function (on) { scheduler.setPin(on); },
       // folder browser of the NAS modes: fresh listing every time (ttl 0), redraw when it arrives
       loadListing: function (url) { return net.getJson(url, 0); },
-      onUpdate: function () { if (settingsOpen) renderSettings(); }
+      onUpdate: function () { if (settingsOpen) renderSettings(); },
+      providers: E.pickers.create({ getJson: function (u, ttl) { return net.getJson(u, ttl); }, apiKey: function () { return E.widgets.sports.sportsKey(settings.widgets.sports.config.api_key); } }),
+      onAsync: function () { if (settingsOpen) renderSettings(); },   // a search finished: redraw the open picker
+      today: function () { return new Date(Date.now() + timeOffset); }
     });
     settingsOpen = true;
     settingsEl.hidden = false;
@@ -220,6 +243,7 @@
       fb: fb, fonts: fonts, cfg: cfg, control: control, net: net, rng: rng, audio: audio,
       media: media, nasUrl: settings.global.nas_url,
       present: function () { renderer.markDirty(); },
+      save: function () { store.save(); },
       name: E.catalog.byId(id).name.toUpperCase(),
       nowMs: function () { return Date.now() + timeOffset; }
     });
@@ -282,7 +306,18 @@
       clearTimeout(resizeTimer);
       resizeTimer = setTimeout(function () { renderer.fit(); scheduler.skip(); }, 300);
     });
-    if (params.get('settings') === '1') openSettings();
+    if (params.get('settings') === '1' || params.get('keys')) openSettings();
+    // ?keys=down,ok,t:abc,... presses remote keys (and types text) in the settings screen; used for screenshots and tests
+    (params.get('keys') || '').split(',').forEach(function (tok) {
+      if (!tok) return;
+      if (tok.slice(0, 2) === 't:') tok.slice(2).split('').forEach(function (ch) { model.typeChar(ch); });
+      else if (tok.charAt(0) === '@') { // @Row_label: move down until that row has the focus
+        var want = tok.slice(1).replace(/_/g, ' ');
+        for (var n = 0; n < 800; n++) { var vv = model.view(); if (vv.rows && vv.rows[vv.cursor] && vv.rows[vv.cursor].label === want) break; model.handleKey('down'); }
+      }
+      else model.handleKey(tok);
+    });
+    if (params.get('keys')) renderSettings();
     window.__elmatrix = { scheduler: scheduler, renderer: renderer, audio: audio, model: function () { return model; } }; // test hook
     showHint();
     scheduler.start();
