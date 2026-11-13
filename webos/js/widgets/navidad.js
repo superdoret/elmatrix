@@ -1,5 +1,7 @@
 /* Navidad: a gallery of animated christmas pixel-art scenes (js/widgets/navidad/*). One run plays a few scenes with a
- * soft fade through dark between them. The pin ("fijar") is honoured by ctx.loop: the current scene just keeps animating. */
+ * soft fade through dark between them. With the pin ("fijar") the MODE stays but the scenes keep rotating (capability
+ * `pinRotatesInternally`): each scene lasts its normal duration (fixed loops are never stretched by the pin) and the visit
+ * does not end while pinned. Unpinning mid-visit goes back to the normal logic: the visit ends once its scene count is reached. */
 (function (g) {
   'use strict';
   var E = g.ELM = g.ELM || {};
@@ -39,24 +41,33 @@
 
   var widget = {
     id: 'navidad',
+    pinRotatesInternally: true,   // pin keeps the mode, not one scene (see ctx.isPinned)
     FADE: FADE, enabledScenes: enabledScenes, chooseNext: chooseNext, newYear: newYear, memory: memory,
     run: async function (ctx) {
-      var cfg = ctx.cfg, all = E.navidadScenes, L = E.navidadLib, fb = ctx.fb;
+      var cfg = ctx.cfg, all = E.navidadScenes, L = E.navidadLib, real = ctx.fb;
+      L.quality = ctx.quality; // fewer stars/flakes in the performance modes
+      // Scenes are drawn on a 192x100 design grid. On a smaller LED grid (performance modes) they are drawn on an off-screen
+      // framebuffer of that size and box-filtered down, so nothing is cropped.
+      var small = real.w < L.DW || real.h < L.DH, design = small ? new E.fb.Framebuffer(L.DW, L.DH) : null;
+      var sctx = small ? ctx.derive(design) : ctx, fb = small ? design : real;
+      var present = function () { if (small) L.downscale(design, real); };
       ctx.requestTrack('christmas'); // the app restores the default track when this widget ends
       var list = cfg.scene_only ? all.filter(function (s) { return s.id === cfg.scene_only; }) : enabledScenes(cfg, all);
       var count = cfg.scene_only ? 1 : Math.max(1, Math.min(list.length, cfg.scenes_per_visit || 4));
       var dur = Math.max(FADE * 3, cfg.duration || 18);
-      for (var n = 0; n < count; n++) {
+      for (var n = 0; n < count || ctx.isPinned(); n++) {
         var scene = chooseNext(cfg.order, list, memory.last, ctx.rng);
         memory.last = scene.id;
-        var st = scene.make(ctx, mulberry(ctx.rand(2147483647))), fps = scene.fps || 20;
-        var tEnd = await ctx.loop(dur - FADE, fps, function (t) {
-          scene.draw(ctx, st, t);
+        var st = scene.make(sctx, mulberry(ctx.rand(2147483647))), fps = scene.fps || 20;
+        var tEnd = await ctx.loopFixed(dur - FADE, fps, function (t) {
+          scene.draw(sctx, st, t);
           if (t < FADE) L.fadeFb(fb, L.smooth(0, 1, t / FADE));
+          present();
         });
         await ctx.loopFixed(FADE, fps, function (tt) {
-          scene.draw(ctx, st, tEnd + tt);
+          scene.draw(sctx, st, tEnd + tt);
           L.fadeFb(fb, 1 - L.smooth(0, 1, tt / FADE));
+          present();
         });
       }
     }

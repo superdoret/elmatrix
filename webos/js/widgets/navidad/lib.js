@@ -57,7 +57,10 @@
   };
 
   // ---- cheap stateless particles ----------------------------------------------------------------
+  // Particle quality (0..1]: set by the widget from ctx.quality; performance modes use fewer stars/flakes.
+  function q(n) { return Math.max(8, Math.round(n * (api.quality || 1))); }
   function makeStars(rng, n, w, maxY) {
+    n = q(n);
     var a = new Float32Array(n * 3);
     for (var i = 0; i < n; i++) { a[i * 3] = Math.floor(rng() * w); a[i * 3 + 1] = Math.floor(rng() * maxY); a[i * 3 + 2] = rng() * 6.28; }
     return a;
@@ -70,6 +73,7 @@
   }
   // snow: positions are a pure function of t (no per-frame state). layer 0 = far (dim, slow), 2 = near (bright, fast, 2 px)
   function makeSnow(rng, n, w, h) {
+    n = q(n);
     var a = new Float32Array(n * 5);
     for (var i = 0; i < n; i++) {
       var layer = i % 3;
@@ -117,10 +121,26 @@
     }
   }
 
+  /* Box-filter `src` (a DW x DH design framebuffer) into `dst` (smaller), keeping the aspect ratio and centring it. Used by the
+   * performance modes: their LED grid is smaller than the 192x100 design grid the scenes are drawn on. */
+  function downscale(src, dst) {
+    var k = Math.min(dst.w / src.w, dst.h / src.h), tw = Math.max(1, Math.round(src.w * k)), th = Math.max(1, Math.round(src.h * k));
+    var ox = Math.floor((dst.w - tw) / 2), oy = Math.floor((dst.h - th) / 2), sd = src.data, dd = dst.data, x, y;
+    dd.fill(0);
+    for (y = 0; y < th; y++) {
+      var y0 = Math.floor(y * src.h / th), y1 = Math.max(y0 + 1, Math.floor((y + 1) * src.h / th));
+      for (x = 0; x < tw; x++) {
+        var x0 = Math.floor(x * src.w / tw), x1 = Math.max(x0 + 1, Math.floor((x + 1) * src.w / tw)), r = 0, gg = 0, b = 0, n = 0;
+        for (var yy = y0; yy < y1; yy++) for (var xx = x0; xx < x1; xx++) { var c = sd[yy * src.w + xx]; r += (c >> 16) & 255; gg += (c >> 8) & 255; b += c & 255; n++; }
+        dd[(y + oy) * dst.w + x + ox] = ((Math.round(r / n) << 16) | (Math.round(gg / n) << 8) | Math.round(b / n)) >>> 0;
+      }
+    }
+  }
+
   function register(scene) { E.navidadScenes.push(scene); }
 
   var api = { DW: DW, DH: DH, Pen: Pen, makeStars: makeStars, drawStars: drawStars, makeSnow: makeSnow, drawSnow: drawSnow, drawSmoke: drawSmoke,
-    smooth: smooth, greet: greet, fadeFb: fadeFb, register: register };
+    smooth: smooth, greet: greet, fadeFb: fadeFb, downscale: downscale, register: register };
   E.navidadLib = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : global);

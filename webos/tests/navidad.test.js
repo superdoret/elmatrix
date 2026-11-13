@@ -180,22 +180,62 @@ test('widget: requests the christmas track, plays "scenes per visit" scenes with
   assert.ok(mid > 3000, 'scene body is bright: ' + mid);
 });
 
-test('widget: pin keeps the current scene animating with no transition; unpin lets it finish', async () => {
+test('widget: declares the capability that lets the pin rotate scenes inside the mode', () => {
+  assert.strictEqual(W.pinRotatesInternally, true);
+  ['clock', 'tetris', 'aquarium', 'pixelart', 'word', 'phrases'].forEach(id => assert.ok(!E.widgets[id].pinRotatesInternally, id + ' is a single-scene widget'));
+});
+
+test('widget: pinned, the mode stays but scenes keep rotating (fade, duration, never repeating) and the visit never ends', async () => {
   W.memory.last = null;
-  const h = widgetHarness({ duration: 6, scenes_per_visit: 4, scene_only: 'globo' }, true);
-  let darkest = Infinity, first = null, changes = 0, last = null;
-  for (let t = 0; t < 40000; t += 100) {
+  const h = widgetHarness({ duration: 6, scenes_per_visit: 2 }, true);
+  const seen = [W.memory.last]; let darkest = Infinity, hashes = new Set();
+  for (let t = 0; t < 90000; t += 100) {
     h.clock.advance(100); await tick();
-    if (t > 2000) darkest = Math.min(darkest, lit(h.fb));
-    if (t % 1000 === 0) { const x = hash(h.fb); if (x !== last) changes++; last = x; first = first || x; }
+    if (W.memory.last !== seen[seen.length - 1]) seen.push(W.memory.last);
+    if (t > 2000 && t % 6000 > 1500 && t % 6000 < 4000) darkest = Math.min(darkest, lit(h.fb));
+    if (t % 500 === 0) hashes.add(hash(h.fb));
   }
-  assert.strictEqual(h.isDone(), false, 'still on the same scene after 40 s (duration 6 s)');
-  assert.ok(darkest > 3000, 'never faded out while pinned: ' + darkest);
-  assert.ok(changes > 10, 'kept animating: ' + changes);
-  h.sch.pinned = false;
-  await run(h.clock, 3000);
-  assert.strictEqual(h.isDone(), true, 'finishes (fade-out) once unpinned');
+  assert.strictEqual(h.isDone(), false, 'a 2-scene visit does not end while pinned');
   assert.strictEqual(h.err(), null);
+  assert.ok(seen.length >= 12, 'about one scene per 6 s over 90 s: ' + seen.length);
+  seen.forEach((id, i) => { if (i) assert.notStrictEqual(id, seen[i - 1], 'never the same scene twice in a row'); });
+  assert.ok(new Set(seen).size >= 6, 'many different scenes');
+  assert.ok(darkest > 1500, 'scene bodies stay bright between fades: ' + darkest);
+  assert.ok(hashes.size > 100, 'keeps animating');
+  // unpin: the normal visit logic is back (count reached) -> finishes after the current scene
+  h.sch.pinned = false;
+  await run(h.clock, 7500);
+  assert.strictEqual(h.isDone(), true, 'ends after the scene that was playing');
+});
+
+test('widget: pinned scene changes exactly after the scene duration; sequential order is honoured', async () => {
+  W.memory.last = null;
+  const h = widgetHarness({ duration: 8, scenes_per_visit: 1, order: 'secuencial' }, true);
+  const first = W.memory.last; let changedAt = null;
+  for (let t = 0; t <= 9000 && changedAt === null; t += 100) { h.clock.advance(100); await tick(); if (W.memory.last !== first) changedAt = t; }
+  assert.ok(changedAt >= 7800 && changedAt <= 8300, 'next scene starts at ~8 s: ' + changedAt);
+  assert.strictEqual(W.memory.last, E.navidadScenes[1].id, 'sequential: second catalog scene');
+});
+
+test('widget: pause (yellow) freezes the scene rotation even while pinned; resume continues', async () => {
+  W.memory.last = null;
+  const h = widgetHarness({ duration: 6 }, true);
+  await run(h.clock, 2000);
+  h.sch.pause();
+  const frozen = hash(h.fb), id = W.memory.last;
+  await run(h.clock, 30000);
+  assert.strictEqual(W.memory.last, id, 'no scene change while paused');
+  assert.strictEqual(hash(h.fb), frozen, 'frame frozen while paused');
+  h.sch.resume();
+  await run(h.clock, 9000);
+  assert.notStrictEqual(W.memory.last, id, 'rotation continues after resume');
+});
+
+test('widget: not pinned, the visit still ends after scenes_per_visit scenes', async () => {
+  W.memory.last = null;
+  const h = widgetHarness({ duration: 6, scenes_per_visit: 2 }, false);
+  await run(h.clock, 14000);
+  assert.strictEqual(h.isDone(), true);
 });
 
 test('widget: skip (next) aborts cleanly; scene_only debug config plays one scene', async () => {
@@ -230,9 +270,3 @@ test('settings screen: duration, order, scenes per visit and each scene switch a
   assert.strictEqual(S.merge({ widgets: { navidad: { config: { order: 'x' } } } }).widgets.navidad.config.order, 'aleatorio');
 });
 
-test('existing pixelart "navidad" style still works and "random" is intact', () => {
-  const P = E.widgets.pixelart, f = frameCtx(192, 101, 1);
-  const st = P.navidadState(f.ctx); P.drawNavidad(f.ctx, st, 2, true);
-  assert.ok(lit(f.fb) > 1000);
-  assert.ok(/ctx\.pick\(\['scene', 'snake', 'navidad'\]\)/.test(fs.readFileSync(path.join(__dirname, '..', 'js', 'widgets', 'pixelart.js'), 'utf8')));
-});

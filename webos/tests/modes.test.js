@@ -232,31 +232,20 @@ function harness(id, cfgOverride, audio) {
   });
 });
 
-test('pixelart navidad: requests the christmas track and renders snow, tree and message', async () => {
-  const h = harness('pixelart', { style: 'navidad' });
-  const run = W.pixelart.run(h.ctx);
-  await new Promise(r => setTimeout(r, 350));
-  assert.deepStrictEqual(h.tracks, ['christmas']);
-  const colors = new Set(h.fb.data);
-  assert.ok(colors.size > 30, 'rich image: ' + colors.size);
-  h.signal.abort();
-  await assert.rejects(run, e => isAbort(e));
-});
-test('pixelart navidad: draw is deterministic for a given time and never throws over a long run', () => {
-  const P = W.pixelart, sched = null; void sched;
-  const h = harness('pixelart', { style: 'navidad' });
-  const st = P.navidadState(h.ctx);
-  assert.ok(st.lights.length >= 30 && st.tiers.length === 3);
-  for (let t = 0; t < 60; t += 0.7) P.drawNavidad(h.ctx, st, t, true); // covers the sleigh pass (14..24 s of each 26 s cycle)
-  assert.ok(h.fb.data.some(v => v !== 0));
-  const st2 = P.navidadState(harness('pixelart', {}).ctx);
-  assert.deepStrictEqual(st.lights, st2.lights);
-});
-test('pixelart: "random" can choose navidad, and the catalog offers it as a style', () => {
+test('pixelart has no Christmas style: the catalog offers scene/snake/random and random never picks navidad', () => {
   const C = require('../js/catalog.js');
   const style = C.byId('pixelart').fields.find(f => f.key === 'style');
-  assert.ok(style.options.some(o => o.value === 'navidad'));
-  assert.ok(/ctx\.pick\(\['scene', 'snake', 'navidad'\]\)/.test(fs.readFileSync(path.join(__dirname, '..', 'js', 'widgets', 'pixelart.js'), 'utf8')));
+  assert.deepStrictEqual(style.options.map(o => o.value), ['scene', 'snake', 'random']);
+  const src = fs.readFileSync(path.join(__dirname, '..', 'js', 'widgets', 'pixelart.js'), 'utf8');
+  assert.ok(/ctx\.pick\(\['scene', 'snake'\]\)/.test(src));
+  assert.ok(!/navidad|requestTrack|christmas/i.test(src.replace(/Christmas lives in its own widget \(Navidad\)/, '')), 'no Christmas code left in pixelart');
+  assert.strictEqual(typeof W.pixelart.drawNavidad, 'undefined');
+});
+
+test('migration: a saved pixelart style "navidad" becomes "random"', () => {
+  const S2 = require('../js/settings.js');
+  assert.strictEqual(S2.merge({ widgets: { pixelart: { config: { style: 'navidad' } } } }).widgets.pixelart.config.style, 'random');
+  assert.strictEqual(S2.merge({ widgets: { pixelart: { config: { style: 'snake' } } } }).widgets.pixelart.config.style, 'snake');
 });
 
 test('catalog: new modes and music settings have Spanish copy and valid fields', () => {
@@ -278,4 +267,26 @@ test('catalog: new modes and music settings have Spanish copy and valid fields',
 test('keys: blue toggles music on the banner', () => {
   assert.strictEqual(E.keys.bannerAction('blue'), 'toggleMusic');
   assert.strictEqual(E.keys.keyName({ keyCode: 406, key: '' }), 'blue');
+});
+
+test('aquarium: the head leads the swimming direction for every sprite, both directions, every depth', () => {
+  const A = W.aquarium;
+  A.SPECIES.forEach((_, sp) => {
+    [1, -1].forEach(dir => {
+      const rows = A.spriteRows(sp, dir), width = rows[0].length;
+      let eyeX = -1; rows.forEach(r => { const i = r.indexOf('e'); if (i >= 0) eyeX = i; });
+      const tailX = [].concat(...rows.map(r => r.split('').map((c, i) => c === 'f' ? i : -1).filter(i => i >= 0)));
+      const centre = (width - 1) / 2, tailMean = tailX.reduce((a, b) => a + b, 0) / tailX.length;
+      assert.ok(Math.sign(eyeX - centre) === dir, `sprite ${sp} dir ${dir}: eye at ${eyeX}/${width} must be on the side it moves toward`);
+      assert.ok(Math.sign(tailMean - centre) === -dir, `sprite ${sp} dir ${dir}: the tail fin is behind`);
+    });
+  });
+  // fish created by the widget: the drawn sprite agrees with the velocity sign
+  const rng = seeded(9);
+  for (let i = 0; i < 40; i++) {
+    const f = A.makeFish(rng, 192, 108, i), x0 = f.x; A.stepFish(f, 0.5, 192, 108, rng);
+    if (Math.abs(f.x - x0) > 100) continue; // wrapped
+    const rows = A.spriteRows(f.sp, f.dir), eye = Math.max.apply(null, rows.map(r => r.indexOf('e')));
+    assert.strictEqual(Math.sign(eye - (rows[0].length - 1) / 2), Math.sign(f.x - x0), 'fish ' + i);
+  }
 });

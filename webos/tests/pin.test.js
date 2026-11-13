@@ -175,7 +175,7 @@ function harness(id, over, pinned) {
   return { clock, sch, fb, signal, p, isDone: () => done, err: () => err };
 }
 
-const ALL = [['clock'], ['tetris'], ['worldclock'], ['countdown'], ['rates'], ['forecast'], ['sports'], ['word'], ['pixelart', { style: 'scene' }], ['pixelart', { style: 'snake' }], ['pixelart', { style: 'navidad' }],
+const ALL = [['clock'], ['tetris'], ['worldclock'], ['countdown'], ['rates'], ['forecast'], ['sports'], ['word'], ['pixelart', { style: 'scene' }], ['pixelart', { style: 'snake' }],
   ['matrixrain'], ['fireplace'], ['aquarium'], ['fireworks'], ['plasma'], ['life'], ['starfield'], ['visualizer']];
 
 // Widgets that page through all their content are never shorter than pages x seconds, whatever the configured duration.
