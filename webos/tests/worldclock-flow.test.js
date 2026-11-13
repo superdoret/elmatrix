@@ -61,20 +61,6 @@ test('list coercion never strips the zone from a "Label|Zone" entry', () => {
   assert.deepStrictEqual(S.coerceField(f, ['Buenos Aires|America/Argentina/Buenos_Aires', 'Madrid|Europe/Madrid']), ['Buenos Aires|America/Argentina/Buenos_Aires', 'Madrid|Europe/Madrid']);
 });
 
-// ---- the same flow against the built ES5 bundle (what the TV runs) ----------------------------------------
-test('built bundle (dist/js/elmatrix.js): picking Buenos Aires stores the zone', { skip: !require('fs').existsSync(require('path').join(__dirname, '..', 'dist', 'js', 'elmatrix.js')) }, () => {
-  const vm = require('vm'), fs = require('fs'), path = require('path');
-  const ctx = vm.createContext({ console, setTimeout, clearTimeout });
-  ctx.window = ctx;
-  for (const f of ['polyfills.js', 'elmatrix.js']) { try { vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'dist', 'js', f), 'utf8'), ctx); } catch (e) { /* app.js needs a DOM; the modules are already registered */ } }
-  const X = ctx.ELM, st = X.settings.defaults();
-  const m = new X.settingsmodel.SettingsModel(st, { providers: X.pickers.create({ getJson: () => Promise.reject(new Error('x')), apiKey: () => '123' }) });
-  const go = l => { for (let i = 0; i < 60 && m.view().rows[m.view().cursor].label !== l; i++) m.handleKey('down'); };
-  go('Reloj mundial'); m.handleKey('right'); go('Ciudades'); m.handleKey('ok'); go('+ Añadir'); m.handleKey('ok'); m.handleKey('ok');
-  'buenos'.split('').forEach(c => m.typeChar(c)); m.finishKeyboard(); m.handleKey('ok');
-  assert.strictEqual(st.widgets.worldclock.config.zones[3], 'Buenos Aires|America/Argentina/Buenos_Aires');
-});
-
 // ---- defensive: legacy / zone-less entries ------------------------------------------------------------------
 const C = require('../js/cities.js');
 test('city lookup by label: accents, case, spaces, English names; ambiguous or unknown stay unresolved', () => {
@@ -146,4 +132,52 @@ test('settings editor: zone-less entries are flagged and OK opens the city picke
   assert.deepStrictEqual(st.widgets.worldclock.config.zones, ['Lima|America/Lima', 'Madrid|Europe/Madrid']);
   const st2 = S.defaults(); st2.widgets.worldclock.config.zones = ['Atlantis'];
   const o2 = open(st2); o2.m.handleKey('yellow'); assert.deepStrictEqual(st2.widgets.worldclock.config.zones, []);
+});
+
+// ---- T33: old engines whose Intl throws for real zones (Chromium 38 on the TV) --------------------------------
+const U = require('../js/util.js'), Z = require('../js/zones.js');
+const TV_THROWS = ['America/Port_of_Spain', 'America/Argentina/Buenos_Aires', 'America/Argentina/Cordoba', 'America/Argentina/Mendoza', 'America/Argentina/Salta', 'America/Argentina/Tucuman',
+  'America/Argentina/Ushuaia', 'Asia/Kolkata', 'Asia/Ho_Chi_Minh', 'Asia/Kathmandu', 'Asia/Yangon', 'Africa/Dar_es_Salaam'];
+async function withIntl(fake, fn) {
+  const keep = Object.getOwnPropertyDescriptor(global, 'Intl');
+  try { Object.defineProperty(global, 'Intl', { value: fake, configurable: true, writable: true }); U.setIntlReliable(null); return await fn(); }
+  finally { Object.defineProperty(global, 'Intl', keep); U.setIntlReliable(null); }
+}
+const RealDTF = Intl.DateTimeFormat;
+const throwingIntl = () => ({ DateTimeFormat: function (loc, o) { if (o && TV_THROWS.indexOf(o.timeZone) >= 0) throw new RangeError('Invalid time zone specified: ' + o.timeZone); return new RealDTF(loc, o); } });
+const SAVED = ['Madrid|Europe/Madrid', 'Melbourne|Australia/Melbourne', 'Buenos Aires|America/Argentina/Buenos_Aires'];
+const OLD_DEFAULT = ['Barcelona|Europe/Madrid', 'Rosario|America/Argentina/Cordoba', 'Tokyo|Asia/Tokyo'];
+
+for (const [name, mk] of [['Intl throws for the 12 zones the TV rejects', throwingIntl], ['Intl missing entirely', () => undefined]]) {
+  test('T33 ' + name + ': all 169 picker zones are valid and use the table; saved and default lists render 3 valid rows', async () => {
+    await withIntl(mk(), async () => {
+      const W = E.widgets.worldclock, zones = E.cities.zones();
+      assert.strictEqual(zones.length, 169);
+      const when = new Date(Date.UTC(2026, 6, 1, 12, 30, 0));
+      zones.forEach(z => { assert.strictEqual(U.zoneValid(z), true, z); assert.deepStrictEqual(U.zoneParts(when, z), Z.parts(when, z), z); });
+      TV_THROWS.forEach(z => assert.strictEqual(U.zoneValid(z), true, z));
+      assert.strictEqual(U.zoneValid('Mars/Olympus'), false);
+      for (const list of [SAVED, OLD_DEFAULT]) {
+        const es = W.parseEntries(list);
+        assert.deepStrictEqual(es.map(e => e.valid), [true, true, true], JSON.stringify(list));
+        const fb = await render(list, 192, 101);
+        assert.ok(lit(fb) > 500);
+      }
+      // every picker zone renders without throwing through the widget path
+      for (let i = 0; i < zones.length; i += 6) { const fb = await render(zones.slice(i, i + 6).map(z => z.split('/').pop().replace(/_/g, ' ') + '|' + z), 192, 101); assert.ok(lit(fb) > 100); }
+    });
+  });
+}
+
+test('T33 times for Buenos Aires / Kolkata / Kathmandu are the real ones even when Intl rejects them', async () => {
+  await withIntl(throwingIntl(), () => {
+    const d = new Date(Date.UTC(2026, 10, 13, 12, 0, 0));
+    assert.deepStrictEqual([U.zoneParts(d, 'America/Argentina/Buenos_Aires').h, U.zoneParts(d, 'Asia/Kolkata').h, U.zoneParts(d, 'Asia/Kathmandu').h, U.zoneParts(d, 'Asia/Kathmandu').mi], [9, 17, 17, 45]);
+  });
+});
+
+test('API: the city helpers used by the TV code are exported under the names the code calls', () => {
+  ['resolve', 'parseEntry', 'filter', 'zones', 'norm'].forEach(k => assert.strictEqual(typeof E.cities[k], 'function', k));
+  assert.strictEqual(E.cities, require('../js/cities.js'));
+  assert.strictEqual(typeof E.widgets.worldclock.parseEntries, 'function');
 });

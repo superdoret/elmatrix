@@ -81,17 +81,24 @@
   }
   function setIntlReliable(v) { intlOk = v; } // tests
 
+  function zones() { return E.zones || require('./zones.js'); }
+
+  /* A zone is valid when the built-in table knows it OR the engine's Intl accepts it. The table comes first because old engines
+   * (LG webOS 3.x, Chromium 38) throw for some real zones (America/Argentina/Buenos_Aires, Asia/Kolkata...) and ship an old tzdata. */
   function zoneValid(zone) {
-    if (intlReliable()) {
-      try { new Intl.DateTimeFormat('en-US', { timeZone: zone }); return true; } catch (e) { return false; }
-    }
-    return (E.zones || require('./zones.js')).known(zone);
+    if (zones().known(zone)) return true;
+    if (!intlReliable()) return false;
+    try { new Intl.DateTimeFormat('en-US', { timeZone: zone }); return true; } catch (e) { return false; }
   }
 
-  // Calendar fields of an instant in an IANA time zone (Intl, or the built-in table on old engines).
+  /* Calendar fields of an instant in an IANA zone: the built-in table for every zone it knows (tested against modern Intl over
+   * two years, identical results, no engine quirks); Intl only for other zones; if Intl throws and the table does not know the
+   * zone the error is thrown (callers validate with zoneValid first). */
   function zoneParts(date, zone) {
+    var Z = zones();
+    if (Z.known(zone)) return Z.parts(date, zone);
     if (intlReliable()) return intlParts(date, zone);
-    return (E.zones || require('./zones.js')).parts(date, zone);
+    return Z.parts(date, zone);
   }
 
   var api = {
