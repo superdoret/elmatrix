@@ -156,3 +156,30 @@ test('Signal and AbortError helpers', () => {
   assert.strictEqual(n, 2); // late subscribers fire immediately
   assert.ok(isAbort(Object.assign(new Error('x'), { name: 'AbortError' })));
 });
+
+test('control.wait / ctx.wait: real-time wait that keeps running while paused (ctx.sleep freezes) and rejects on skip', async () => {
+  const { FakeClock } = require('./fakeclock.js');
+  const { createContext } = require('../js/context.js');
+  const clock = new FakeClock();
+  let ctl = null;
+  const sch = new Scheduler({ clock: { now: () => clock.now, setTimeout: clock.setTimeout.bind(clock), clearTimeout: clock.clearTimeout.bind(clock) },
+    getEnabled: () => ['w'], getPauseSeconds: () => 0, getOrder: () => 'sequence',
+    runWidget: (id, control) => { ctl = control; return new Promise(() => {}); } });
+  sch.start();
+  await new Promise(r => setImmediate(r));
+  assert.ok(ctl && typeof ctl.wait === 'function');
+  const ctx = createContext({ fb: { w: 1, h: 1 }, fonts: {}, cfg: {}, control: ctl });
+  sch.pause();
+  let slept = false, waited = false;
+  ctx.sleep(250).then(() => { slept = true; }, () => {});
+  ctx.wait(250).then(() => { waited = true; });
+  clock.advance(300); await new Promise(r => setImmediate(r));
+  assert.strictEqual(waited, true, 'wait runs on real time');
+  assert.strictEqual(slept, false, 'sleep is frozen while paused');
+  const pending = ctx.wait(1000);
+  sch.skip();
+  await assert.rejects(pending, e => isAbort(e));
+  // a hand-made control without wait falls back to sleep
+  const bare = createContext({ fb: { w: 1, h: 1 }, fonts: {}, cfg: {}, control: { signal: new Signal(), sleep: () => Promise.resolve('slept'), activeNow: () => 0 } });
+  assert.strictEqual(await bare.wait(10), 'slept');
+});

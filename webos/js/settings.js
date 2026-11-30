@@ -6,6 +6,8 @@
   var SCHEMA = 2; // 2: default background station is Kiss FM; older saved data never recorded an explicit station choice
 
   function catalog() { return E.catalog || require('./catalog.js'); }
+  function nas() { return E.nas || require('./nas.js'); }
+  var MAX_FOLDER = 200;
 
   function clone(v) { return JSON.parse(JSON.stringify(v)); }
 
@@ -38,8 +40,15 @@
       }
       case 'color':
         return /^#[0-9a-f]{6}$/i.test(String(value)) ? String(value).toLowerCase() : def;
-      default: // text
-        return typeof value === 'string' || typeof value === 'number' ? String(value).trim().slice(0, 60) : def;
+      case 'folder': { // relative NAS folder path
+        if (typeof value !== 'string' && typeof value !== 'number') return def;
+        return nas().cleanPath(String(value)).slice(0, MAX_FOLDER).replace(/\/+$/, '');
+      }
+      default: { // text
+        if (typeof value !== 'string' && typeof value !== 'number') return def;
+        var txt = String(value).trim().slice(0, 60);
+        return field.format === 'url' ? nas().normalizeBase(txt) : txt; // only http(s) server addresses are kept
+      }
     }
   }
 

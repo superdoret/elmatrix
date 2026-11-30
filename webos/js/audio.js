@@ -5,6 +5,8 @@
  *          'incluida' = bundled MP3 (assets/music/*.mp3, rendered by tools/render-music.js).
  * Tracks: 'ambient' (default) and 'christmas'. A widget asks for a track with setTrack(); setTrack(null) restores
  * the default. Transitions are sequential: fade the current element out, swap, fade the new one in (element.volume).
+ * suspend()/resume(): a video with its own sound needs the single media pipeline, so the music is torn down completely
+ * (not just muted) until resume(); nothing restarts it meanwhile (settings changes, track requests, unmute, timers).
  * Web Audio is used ONLY as an optional analyser tap for the visualizer (never for playback on TVs). Never throws. */
 (function (g) {
   'use strict';
@@ -37,11 +39,11 @@
     var ST = null;
     var ctx = null, analyser = null;
     var cur = null;              // {name, role:'primary'|'fallback', kind:'stream'|'file', player, level, fadeTimer, recoverTimer}
-    var swapping = false, pendingBegin = null, muteTimer = null, started = false, silentSince = 0;
+    var swapping = false, pendingBegin = null, swapFinish = null, muteTimer = null, started = false, silentSince = 0;
     var eng = {
       available: false, enabled: true, volume: 0.35, needsGesture: false, defaultTrack: 'ambient', currentTrack: null, error: null,
       source: opts.source || 'stream', station: opts.station || 'kissfm', christmasSource: opts.christmasSource || 'carols',
-      streamState: 'idle', streamBlocked: false, ctxSuspended: false, role: 'primary', levels: {}
+      streamState: 'idle', streamBlocked: false, ctxSuspended: false, role: 'primary', levels: {}, suspended: false
     };
 
     function status() { if (opts.onStatus) { try { opts.onStatus(eng); } catch (e) { /* ignore */ } } }
@@ -115,7 +117,7 @@
         onElement: function (el) { try { el.volume = Math.max(0, Math.min(1, target(slot))); } catch (e) { /* ignore */ } routeElement(el); },
         onChange: function (state) { onPlayerState(slot, state); }
       });
-      if (eng.enabled) slot.player.start();
+      if (eng.enabled && !eng.suspended) slot.player.start();
     }
 
     function onPlayerState(slot, state) {
@@ -184,11 +186,14 @@
       var old = cur;
       old.leaving = true;
       var finish = function () {
+        if (swapFinish !== finish) return;
+        swapFinish = null;
         teardown(old); swapping = false;
         var fn = pendingBegin; pendingBegin = null; cur = null;
         if (fn) fn();
       };
-      if (old.player && old.player.element() && eng.enabled) fade(old, 0, FADE_OUT, finish, true); else finish();
+      swapFinish = finish;
+      if (old.player && old.player.element() && eng.enabled && !eng.suspended) fade(old, 0, FADE_OUT, finish, true); else finish();
     }
 
     // ---- public API ----
@@ -233,7 +238,7 @@
           muteTimer = timers.setTimeout(function () { muteTimer = null; if (!eng.enabled && cur && cur.player) cur.player.stop(); }, 700);
         } else {
           applyVolume(cur);
-          if (cur.player && cur.player.state === 'idle') cur.player.start();
+          if (cur.player && cur.player.state === 'idle' && !eng.suspended) cur.player.start();
         }
       }
       status();
@@ -245,7 +250,7 @@
 
     /* Key press: start playback if the browser blocked autoplay, resume the analyser context. */
     eng.unlock = function () {
-      if (!eng.available || !eng.needsGesture) return;
+      if (!eng.available || !eng.needsGesture || eng.suspended) return;
       try {
         if (cur && cur.player) cur.player.kick();
         if (ctx && typeof ctx.resume === 'function') {
@@ -277,6 +282,7 @@
     /* Short Spanish description of what is playing, for the settings screen. */
     eng.describe = function () {
       if (!eng.available) return 'sin audio';
+      if (eng.suspended) return 'en pausa (video con sonido)';
       if (!cur || !cur.player) return 'en pausa';
       var st = cur.player.state, fb = cur.role === 'fallback';
       if (st === 'blocked') return 'pulsa una tecla para activar el sonido';
@@ -284,6 +290,24 @@
       if (cur.kind === 'file') return fb ? 'sin conexión: música incluida' : 'música incluida';
       if (st === 'playing') return 'radio en línea';
       return 'conectando…';
+    };
+    /* Tear the music down completely (a video with sound takes the media pipeline). Idempotent. */
+    eng.suspend = function () {
+      if (eng.suspended) return;
+      eng.suspended = true;
+      if (muteTimer !== null) { timers.clearTimeout(muteTimer); muteTimer = null; }
+      if (swapFinish) swapFinish(); // complete a pending swap now: the next track is created but not started
+      if (cur) { cur.leaving = true; teardown(cur); }
+      eng.streamState = 'idle'; eng.streamBlocked = false; recomputeGesture();
+      status();
+    };
+    /* Restart the current track (whatever was requested meanwhile) with a fresh fade-in. Idempotent. */
+    eng.resume = function () {
+      if (!eng.suspended) return;
+      eng.suspended = false;
+      if (cur) { var n = cur.name; teardown(cur); cur = null; begin(n); }
+      else if (started && eng.available) begin(eng.currentTrack || eng.defaultTrack);
+      status();
     };
     eng.dispose = function () { if (cur) teardown(cur); cur = null; };
     eng._debug = function () { return { ctx: ctx, analyser: analyser, cur: cur, swapping: swapping }; };

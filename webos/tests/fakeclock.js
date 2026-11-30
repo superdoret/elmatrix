@@ -18,9 +18,9 @@ class FakeClock {
     this.now = end;
   }
 }
-// Fake HTMLAudioElement: records calls and lets tests emit media events.
+// Fake HTMLAudioElement (also used as a fake <video>): records calls and lets tests emit media events.
 class FakeAudio {
-  constructor(playResult) { this.listeners = {}; this.plays = 0; this.paused = true; this._src = ''; this.volume = 1; this.playResult = playResult; FakeAudio.all.push(this); }
+  constructor(playResult) { this.listeners = {}; this.plays = 0; this.loads = 0; this.paused = true; this._src = ''; this.volume = 1; this.muted = false; this.style = {}; this.playResult = playResult; FakeAudio.all.push(this); }
   get src() { return this._src; }
   set src(v) { this._src = v; FakeAudio.srcLog.push([this, v]); }
   addEventListener(t, f) { (this.listeners[t] = this.listeners[t] || []).push(f); }
@@ -28,7 +28,7 @@ class FakeAudio {
   play() { this.plays++; this.paused = false; return typeof this.playResult === 'function' ? this.playResult() : this.playResult; }
   pause() { this.paused = true; }
   removeAttribute(a) { if (a === 'src') this.src = ''; }
-  load() {}
+  load() { this.loads++; }
   emit(t) { (this.listeners[t] || []).slice().forEach(f => f({ type: t })); }
   listenerCount() { return Object.keys(this.listeners).reduce((n, k) => n + this.listeners[k].length, 0); }
 }

@@ -18,9 +18,19 @@
     /* Ask for a music track (e.g. 'christmas'). The app restores the default track when the widget ends. */
     ctx.requestTrack = function (name) { if (ctx.audio) { try { ctx.audio.setTrack(name); } catch (e) { /* silent */ } } };
 
+    /* Full-screen real photo/video layer (js/media.js) and the NAS base URL (global setting), for the NAS modes. */
+    ctx.media = o.media || null;
+    ctx.nasUrl = o.nasUrl || '';
+    ctx.isPaused = function () { return !!(control.isPaused && control.isPaused()); };
+    ctx.isPinned = function () { return !!(control.isPinned && control.isPinned()); };
+    /* Milliseconds of unpaused time (frozen while the banner is paused). */
+    ctx.activeMs = function () { return control.activeNow(); };
+
     ctx.date = function () { return new Date(o.nowMs ? o.nowMs() : Date.now()); };
     ctx.present = function () { if (o.present) o.present(); };
     ctx.sleep = function (ms) { return control.sleep(ms); };
+    /* Real-time wait: keeps running while the banner is paused (to notice the pause, e.g. to pause a video). */
+    ctx.wait = function (ms) { return control.wait ? control.wait(ms) : control.sleep(ms); };
     ctx.getJson = function (url, ttlMs) {
       if (!o.net) return Promise.reject(new Error('no network layer'));
       return o.net.getJson(url, ttlMs);
