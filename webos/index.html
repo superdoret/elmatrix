@@ -8,6 +8,12 @@
 </head>
 <body>
   <canvas id="matrix" aria-label="Pantalla de LEDs"></canvas>
+  <!-- Full-screen real photos/videos from the NAS (js/media.js): above the LED canvas, below toasts, hints and settings. -->
+  <div id="media" class="media" hidden>
+    <div id="media-fa" class="media-frame rot0"><img id="media-a" alt=""></div>
+    <div id="media-fb" class="media-frame rot0"><img id="media-b" alt=""></div>
+    <video id="media-video" class="media-video" preload="auto"></video>
+  </div>
   <!-- Bottom line: credit on the left, version on the right. {{VERSION}} is replaced by the build from appinfo.json
        (opened directly for dev, app.js reads appinfo.json instead). Not focusable, ignores input. -->
   <div id="credit" class="byline"><span class="by-left">Desarrollado por Matias Toro</span><span id="pin" class="by-mid" hidden>Fijo</span><span id="version" class="by-right">v{{VERSION}}</span></div>
@@ -40,11 +46,14 @@
   <script src="js/bdf.js"></script>
   <script src="js/framebuffer.js"></script>
   <script src="js/textlayout.js"></script>
+  <script src="js/nas.js"></script>
   <script src="js/catalog.js"></script>
   <script src="js/settings.js"></script>
   <script src="js/settingsmodel.js"></script>
   <script src="js/scheduler.js"></script>
   <script src="js/net.js"></script>
+  <script src="js/exif.js"></script>
+  <script src="js/media.js"></script>
   <script src="js/zones.js"></script>
   <script src="js/util.js"></script>
   <script src="js/icons.js"></script>
@@ -75,6 +84,9 @@
   <script src="js/widgets/navidad/scenes-b.js"></script>
   <script src="js/widgets/navidad/scenes-c.js"></script>
   <script src="js/widgets/navidad.js"></script>
+  <script src="js/widgets/nasmedia.js"></script>
+  <script src="js/widgets/fotos.js"></script>
+  <script src="js/widgets/videos.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

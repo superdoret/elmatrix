@@ -286,3 +286,76 @@ test('selecting Kiss FM as the ambient station streams the plain URL and falls b
   u.eng.setStation('dronezone'); u.clock.advance(A.FADE_OUT * 1000 + 100);
   assert.strictEqual(u.els[u.els.length - 1].src, ST.byId('dronezone').url);
 });
+
+// ---- suspend / resume: a video with its own sound needs the media pipeline (webOS 3 has one) -------------------------------
+test('suspend: fully stops the music (no element playing, src released), resume restarts the same track with a fade-in', () => {
+  const t = engine({ source: 'incluida' });
+  t.eng.init(); t.eng.start(); t.els[0].emit('playing'); t.clock.advance(3000);
+  t.eng.suspend();
+  assert.strictEqual(t.eng.suspended, true);
+  assert.strictEqual(t.live().length, 0, 'nothing plays while suspended');
+  assert.strictEqual(t.els[0].src, '', 'element released (src removed)');
+  assert.strictEqual(t.eng.describe(), 'en pausa (video con sonido)');
+  t.clock.advance(400000);
+  assert.strictEqual(t.live().length, 0, 'no timer restarts it');
+  t.eng.resume();
+  assert.strictEqual(t.eng.suspended, false);
+  const el = t.els[t.els.length - 1];
+  assert.strictEqual(t.live().length, 1);
+  assert.strictEqual(el.src, MP3_AMBIENT);
+  assert.strictEqual(el.volume, 0, 'fade-in from silence');
+  el.emit('playing'); t.clock.advance(3000);
+  assert.ok(Math.abs(el.volume - 0.35) < 1e-6);
+  t.eng.resume(); // idempotent
+  assert.strictEqual(t.live().length, 1);
+});
+
+test('suspend survives settings changes, track requests and unmute; resume applies the latest of them', () => {
+  const t = engine({ source: 'incluida' });
+  t.eng.init(); t.eng.start(); t.els[0].emit('playing'); t.clock.advance(3000);
+  t.eng.suspend(); t.eng.suspend();
+  A.applySettings(t.eng, { music_source: 'stream', music_station: 'kissfm', christmas_source: 'carols', station_levels: {}, music_volume: 50, music_enabled: true });
+  t.eng.setTrack('christmas');
+  t.eng.setEnabled(false); t.eng.setEnabled(true);
+  t.eng.unlock();
+  t.clock.advance(10000);
+  assert.strictEqual(t.live().length, 0, 'still silent while suspended');
+  t.eng.resume();
+  assert.strictEqual(t.live().length, 1);
+  assert.strictEqual(t.eng.currentTrack, 'christmas');
+  assert.strictEqual(t.els[t.els.length - 1].src, MP3_XMAS);
+});
+
+test('suspend during a track swap (fade-out in progress) does not leave the swap stuck; muted resume stays idle', () => {
+  const t = engine({ source: 'incluida' });
+  t.eng.init(); t.eng.start(); t.els[0].emit('playing'); t.clock.advance(3000);
+  t.eng.setTrack('christmas'); t.clock.advance(500);
+  t.eng.suspend();
+  t.clock.advance(5000);
+  assert.strictEqual(t.live().length, 0);
+  assert.strictEqual(t.eng._debug().swapping, false);
+  t.eng.resume();
+  assert.strictEqual(t.live().length, 1);
+  assert.strictEqual(t.els[t.els.length - 1].src, MP3_XMAS);
+  const m = engine({ source: 'incluida' });
+  m.eng.init(); m.eng.start(); m.els[0].emit('playing');
+  m.eng.setEnabled(false); m.clock.advance(1000);
+  m.eng.suspend(); m.eng.resume();
+  assert.strictEqual(m.live().length, 0, 'music off: resume does not start anything');
+  m.eng.setEnabled(true);
+  assert.strictEqual(m.live().length, 1);
+});
+
+test('suspend/resume before start or without audio never throw; the shared element stays the only <audio>', () => {
+  const none = A.createEngine({ createElement: null, analyser: false, timers: new FakeClock() });
+  assert.doesNotThrow(() => { none.suspend(); none.resume(); });
+  FakeAudio.all.length = 0;
+  const clock = new FakeClock();
+  const eng = A.createEngine({ timers: clock, source: 'incluida', createElement: () => new FakeAudio(), analyser: false });
+  eng.init(); eng.suspend(); eng.start();
+  assert.strictEqual(FakeAudio.all.filter(e => !e.paused).length, 0, 'started while suspended: stays silent');
+  eng.resume(); FakeAudio.all[0].emit('playing'); clock.advance(3000);
+  eng.suspend(); eng.resume(); eng.suspend(); eng.resume();
+  assert.strictEqual(FakeAudio.all.length, 1, 'one shared element across suspend/resume');
+  assert.strictEqual(FakeAudio.all.filter(e => !e.paused).length, 1);
+});

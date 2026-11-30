@@ -6,6 +6,8 @@
 
   function catalog() { return E.catalog || require('./catalog.js'); }
   function settingsApi() { return E.settings || require('./settings.js'); }
+  function nasApi() { return E.nas || require('./nas.js'); }
+  function folderText(path) { return path ? '/' + path : '/'; }
 
   var KB_LOWER = ['1234567890', 'qwertyuiop', 'asdfghjklñ', 'zxcvbnm,.-'];
   var KB_UPPER = ['1234567890', 'QWERTYUIOP', 'ASDFGHJKLÑ', 'ZXCVBNM;:_'];
@@ -28,6 +30,9 @@
     this.onChange = (opts && opts.onChange) || function () {};
     this.getPin = (opts && opts.getPin) || function () { return false; };   // session pin (not persisted)
     this.setPin = (opts && opts.setPin) || function () {};
+    // folder browser: loadListing(url) -> Promise<nginx JSON listing>; onUpdate() asks the view to redraw (async results)
+    this.loadListing = (opts && opts.loadListing) || null;
+    this.onUpdate = (opts && opts.onUpdate) || function () {};
     this.stack = [{ type: 'main', cursor: 0 }];
   }
 
@@ -41,6 +46,7 @@
         return String(value);
       case 'list': return value.length + (value.length === 1 ? ' elemento' : ' elementos');
       case 'number': return String(value);
+      case 'folder': return value ? '/' + value : '/ (raíz)';
       default: return value === '' ? '(vacío)' : String(value);
     }
   };
@@ -88,6 +94,11 @@
       list.forEach(function (v, i) { rows.push({ kind: 'item', index: i, label: v }); });
       rows.push({ kind: 'action', action: 'add', label: '+ Añadir' });
       rows.push({ kind: 'action', action: 'back', label: 'Volver' });
+    } else if (screen.type === 'folder') {
+      if (screen.state === 'ready') rows.push({ kind: 'action', action: 'choose', label: '▸ Elegir esta carpeta (' + folderText(screen.path) + ')' });
+      if (screen.path && screen.state !== 'nourl') rows.push({ kind: 'action', action: 'up', label: '.. (subir)' });
+      if (screen.state === 'ready') screen.dirs.forEach(function (d) { rows.push({ kind: 'dir', name: d, label: d }); });
+      else rows.push({ kind: 'status', label: screen.state === 'nourl' ? 'Configurá primero el Servidor NAS' : screen.state === 'error' ? 'No se pudo leer el NAS' : 'Cargando…' });
     }
     void self;
     return rows;
@@ -109,8 +120,8 @@
       if (row.kind === 'field') {
         var val = self._store(row)[row.field.key];
         o.label = row.field.label; o.value = self.valueText(row.field, val);
-        o.more = row.field.type === 'list' || row.field.type === 'text';
-        o.adjustable = row.field.type !== 'list';
+        o.more = row.field.type === 'list' || row.field.type === 'text' || row.field.type === 'folder';
+        o.adjustable = row.field.type !== 'list' && row.field.type !== 'folder';
       } else if (row.kind === 'widget') {
         var st = self.settings.widgets[row.widget.id];
         o.label = row.widget.name; o.value = st.enabled ? 'Activado' : 'Desactivado'; o.on = st.enabled; o.more = true;
@@ -133,6 +144,7 @@
       hint = cur && cur.kind === 'widget'
         ? 'OK: activar o desactivar  ·  Derecha: opciones  ·  Atrás: cerrar'
         : 'Arriba/Abajo: mover  ·  Izquierda/Derecha: cambiar  ·  Atrás: cerrar';
+      if (cur && cur.kind === 'field' && cur.field.help) hint = cur.field.help + '  ·  Atrás: cerrar';
     } else if (s.type === 'widget') {
       title = cat.byId(s.id).name;
       hint = 'OK o Izquierda/Derecha: cambiar  ·  Atrás: volver';
@@ -142,6 +154,9 @@
       hint = 'OK: editar  ·  Amarillo: borrar  ·  Atrás: volver';
       var f = this._field(s.id, s.key);
       if (f.help) hint = f.help + '  ·  Amarillo: borrar';
+    } else if (s.type === 'folder') {
+      title = cat.byId(s.widgetId).name + ': ' + this._field(s.widgetId, s.key).label + ' ' + folderText(s.path);
+      hint = 'OK: entrar o elegir  ·  Atrás: subir o salir';
     }
     return { mode: 'menu', title: title, rows: out, cursor: s.cursor, hint: hint, type: s.type };
   };
@@ -242,6 +257,7 @@
       case 'up': s.cursor = (s.cursor + rows.length - 1) % rows.length; return { type: 'redraw' };
       case 'down': s.cursor = (s.cursor + 1) % rows.length; return { type: 'redraw' };
       case 'back':
+        if (s.type === 'folder' && s.path && s.state !== 'nourl') { this._folderUp(s); return { type: 'redraw' }; }
         if (this.stack.length > 1) { this._pop(); return { type: 'redraw' }; }
         return { type: 'close' };
       case 'red': return { type: 'close' };
@@ -249,7 +265,7 @@
         var dir = name === 'right' ? 1 : -1;
         if (row.kind === 'field') {
           var st = this._store(row);
-          if (row.field.type === 'list' && dir > 0) return this._open(row);
+          if ((row.field.type === 'list' || row.field.type === 'folder') && dir > 0) return this._open(row);
           if (this._adjust(st, row.field, dir)) return { type: 'redraw' };
         } else if (row.kind === 'level') {
           return this._setLevel(dir * 5, false);
@@ -279,7 +295,37 @@
   SettingsModel.prototype._open = function (row) {
     var f = row.field;
     if (f.type === 'list') { this.stack.push({ type: 'list', id: row.widgetId, key: f.key, cursor: 0 }); return { type: 'redraw' }; }
+    if (f.type === 'folder') {
+      var scr = { type: 'folder', widgetId: row.widgetId, key: f.key, path: nasApi().cleanPath(this._store(row)[f.key]), state: 'loading', dirs: [], cursor: 0, seq: 0 };
+      this.stack.push(scr);
+      this._loadFolder(scr);
+      return { type: 'redraw' };
+    }
     return null;
+  };
+
+  /* Folder browser: list the subfolders of screen.path on the NAS (nginx JSON listing). Late answers for a folder the
+   * user already left are ignored. */
+  SettingsModel.prototype._loadFolder = function (scr) {
+    var N = nasApi(), base = N.normalizeBase(this.settings.global.nas_url), self = this, seq = ++scr.seq;
+    scr.cursor = 0; scr.dirs = [];
+    if (!base) { scr.state = 'nourl'; return; }
+    if (!this.loadListing) { scr.state = 'error'; return; }
+    scr.state = 'loading';
+    var url = N.dirUrl(base, scr.path);
+    Promise.resolve().then(function () { return self.loadListing(url); }).then(function (json) {
+      if (seq !== scr.seq || self.top() !== scr) return;
+      scr.dirs = N.parseListing(json).dirs; scr.state = 'ready'; scr.cursor = 0;
+      self.onUpdate();
+    }, function () {
+      if (seq !== scr.seq || self.top() !== scr) return;
+      scr.state = 'error';
+      self.onUpdate();
+    });
+  };
+  SettingsModel.prototype._folderUp = function (scr) {
+    scr.path = scr.path.split('/').slice(0, -1).join('/');
+    this._loadFolder(scr);
   };
 
   SettingsModel.prototype._ok = function (row, s) {
@@ -294,9 +340,10 @@
     }
     if (row.kind === 'field') {
       var st = this._store(row), f = row.field;
-      if (f.type === 'list') return this._open(row);
+      if (f.type === 'list' || f.type === 'folder') return this._open(row);
       if (f.type === 'text') {
-        this._openKeyboard(f.label, st[f.key], function (v) { st[f.key] = settingsApi().coerceField(f, v); });
+        var start = st[f.key] === '' && f.format === 'url' ? 'http://' : st[f.key];
+        this._openKeyboard(f.label, start, function (v) { st[f.key] = settingsApi().coerceField(f, v); });
         return { type: 'redraw' };
       }
       this._adjust(st, f, 1);
@@ -309,8 +356,21 @@
       });
       return { type: 'redraw' };
     }
+    if (row.kind === 'dir') {
+      s.path = s.path ? s.path + '/' + row.name : row.name;
+      this._loadFolder(s);
+      return { type: 'redraw' };
+    }
     if (row.kind === 'action') {
       switch (row.action) {
+        case 'up': this._folderUp(s); return { type: 'redraw' };
+        case 'choose': {
+          var fs = this.settings.widgets[s.widgetId].config, ff = this._field(s.widgetId, s.key);
+          fs[s.key] = settingsApi().coerceField(ff, s.path);
+          this._pop();
+          this._changed();
+          return { type: 'redraw', toast: ff.label + ': ' + folderText(fs[s.key]) };
+        }
         case 'add': {
           var l2 = this.settings.widgets[s.id].config[s.key];
           this._openKeyboard(this._field(s.id, s.key).label, '', function (v) { if (v) l2.push(v); });

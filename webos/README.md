@@ -27,9 +27,9 @@ Parámetros de URL útiles para pruebas:
 
 ## Línea de créditos
 
-En la parte inferior de la pantalla, en todos los modos, aparece "Desarrollado por Matias Toro" a la izquierda y la versión (por ejemplo "v1.2.0") a la derecha. El texto está en un solo sitio (`index.html`, elemento `#credit`) y un test comprueba que llega a `dist/index.html`. La versión sale de `appinfo.json`: el build la inyecta en `dist/index.html` y, si abrís `index.html` directamente para desarrollar, la app la lee de `appinfo.json`. Los Ajustes también la muestran.
+En la parte inferior de la pantalla, en todos los modos, aparece "Desarrollado por Matias Toro" a la izquierda y la versión (por ejemplo "v1.4.2") a la derecha. El texto está en un solo sitio (`index.html`, elemento `#credit`) y un test comprueba que llega a `dist/index.html`. La versión sale de `appinfo.json`: el build la inyecta en `dist/index.html` y, si abrís `index.html` directamente para desarrollar, la app la lee de `appinfo.json`. Los Ajustes también la muestran.
 
-**Cambiar la versión**: editá `"version"` en `appinfo.json` y en `package.json` (y `package-lock.json`); un test comprueba que coincidan. webOS exige el formato x.y.z. El paquete se llama según la versión: `com.elmatrix.tv_1.2.0_all.ipk`. La rejilla de LEDs reserva una franja inferior del 6,5 % de la altura para esa línea, así que no tapa el contenido.
+**Cambiar la versión**: editá `"version"` en `appinfo.json` y en `package.json` (y `package-lock.json`); un test comprueba que coincidan. webOS exige el formato x.y.z. El paquete se llama según la versión: `com.elmatrix.tv_1.4.2_all.ipk`. La rejilla de LEDs reserva una franja inferior del 6,5 % de la altura para esa línea, así que no tapa el contenido.
 
 ## Compilar para el televisor (ES5)
 
@@ -49,8 +49,8 @@ Requisitos: TV LG con webOS 3.x o superior, cuenta de LG Developer y la app **De
 
 1. Instalá las herramientas: `npm i -g @webos-tools/cli`
 2. Registrá la TV: `ares-setup-device` (agregá un dispositivo con la IP de la TV, puerto 9922, usuario `prisoner`)
-3. Compilá y empaquetá: `npm run build` y luego `ares-package dist` (genera `com.elmatrix.tv_<versión>_all.ipk`, por ejemplo `com.elmatrix.tv_1.2.0_all.ipk`)
-4. Instalá: `ares-install --device <nombre> com.elmatrix.tv_1.2.0_all.ipk`
+3. Compilá y empaquetá: `npm run build` y luego `ares-package dist` (genera `com.elmatrix.tv_<versión>_all.ipk`, por ejemplo `com.elmatrix.tv_1.4.2_all.ipk`)
+4. Instalá: `ares-install --device <nombre> com.elmatrix.tv_1.4.2_all.ipk`
 5. Abrila: `ares-launch --device <nombre> com.elmatrix.tv`
 
 Resultado esperado: aparece la app "eLMaTrIx" en la TV y empieza a rotar widgets. Si la pantalla queda negra, mirá la consola con `ares-inspect --device <nombre> --app com.elmatrix.tv --open`.
@@ -80,6 +80,8 @@ Reloj, Reloj mundial, **Reloj Tetris**, Cuenta regresiva, Cotizaciones (CoinGeck
 
 Modos visuales (no necesitan red): **Navidad** (galería de 15 escenas, ver abajo), **Lluvia Matrix**, **Chimenea**, **Acuario**, **Fuegos artificiales**, **Plasma**, **Juego de la vida** (se reinicia solo si se estanca), **Estrellas** y **Visualizador de música** (barras de espectro; si no hay sonido muestra un espectro simulado).
 
+Fotos y videos reales del NAS (necesitan un servidor en el NAS, vienen desactivados): **Fotos familiares**, **Videos familiares** y **Navidad en video** (ver abajo).
+
 ### Reloj Tetris
 
 Port del reloj de Tetris de la Raspberry (`src/tetris.py` y `src/tetris_led.py`): la hora (HH:MM) se forma con piezas de Tetris que **caen una tras otra y giran mientras bajan**; los cuatro dígitos se construyen a la vez, con los mismos datos de piezas del original. Cuando cambia el minuto, las piezas de los dígitos que cambian se desploman fuera del campo y caen las nuevas; los dígitos que no cambian no se tocan. En la pantalla grande se muestra dentro de un campo enmarcado con rejilla, el título TETRIS, un contador de **puntos** (suma al asentarse cada pieza) y una vista de la **pieza siguiente**.
@@ -99,6 +101,46 @@ El widget **Navidad** muestra escenas navideñas animadas, todas dibujadas con c
 | Chocolate caliente | Bolas del árbol | Año Nuevo ("Feliz <año>": en enero el año que empieza, el resto del año el próximo) |
 
 Opciones en Ajustes (se pueden editar solo con el mando): **Duración** de cada escena (6 a 60 s, por defecto 18), **Escenas por visita** (por defecto 4), **Orden de las escenas** (aleatorio, sin repetir la misma dos veces seguidas, o secuencial) y un interruptor **Escena: …** por cada una (todas activas; si apagás todas se usan todas). Con **Fijar modo** (Verde) la escena actual se queda y sigue animándose. El estilo `Navidad` de Pixel art sigue existiendo y es la primera escena.
+
+### Fotos y videos del NAS: Fotos familiares, Videos familiares y Navidad en video
+
+Tres modos que muestran **fotos y videos reales** guardados en tu NAS, a pantalla completa y a resolución real (no en la
+rejilla de LEDs). Vienen **desactivados**: necesitan un pequeño servidor en el NAS (nginx de solo lectura en el puerto
+8099). Se publica desde la PC con `webos/nas/release.sh` (bundle con `docker save`, copia por SSH y `deploy.sh` en el NAS
+con comprobación y vuelta atrás automática, el mismo mecanismo que Padelfy); las carpetas se eligen en el `.env` del NAS.
+Guía completa (TerraMaster, Docker 20.10): [`nas/README.md`](nas/README.md).
+
+Configuración en la TV: **Ajustes → Servidor NAS** (por ejemplo `http://192.168.18.201:8099`; solo se aceptan direcciones
+`http://` o `https://`). Después, en las opciones de cada modo, **Carpeta → OK** abre un navegador de carpetas del NAS:
+OK entra en una carpeta, **▸ Elegir esta carpeta** la guarda, **.. (subir)** o Atrás vuelve a la carpeta de arriba.
+
+- **Fotos familiares**: las fotos de la carpeta (JPG, PNG, GIF, WebP, BMP) con un fundido entre una y otra. Opciones:
+  **Carpeta**, **Incluir subcarpetas** (sí), **Segundos por foto** (8, de 3 a 120), **Orden** (*Al azar*, sin repetir
+  hasta haberlas mostrado todas, o *En orden*) y **Duración de la visita** (120 s, de 10 a 3600). Las fotos del
+  móvil se giran según su orientación EXIF (el navegador de la TV no lo hace solo).
+- **Videos familiares**: los videos de la carpeta (MP4, M4V, MOV, WebM, MKV) uno detrás de otro, con un fundido a negro
+  entre ellos. Opciones: **Carpeta**, **Incluir subcarpetas**, **Segundos por video** (0 = el video completo; hasta 600),
+  **Sonido** (*Audio del video* o *Sin sonido*), **Orden** y **Duración de la visita**. Mientras se reproduce un video
+  la música de fondo se detiene siempre, y vuelve al terminar.
+- **Navidad en video**: igual que Videos familiares, pensado para clips navideños (por ejemplo videos 4K gratuitos de
+  [Pexels](https://www.pexels.com/es-es/buscar/videos/navidad/) o [Pixabay](https://pixabay.com/es/videos/search/navidad/)
+  descargados al NAS). Por defecto usa la carpeta `Navidad` con el audio del video.
+
+Comportamiento común: la visita dura lo indicado en **Duración de la visita** (un video largo se corta al terminar la
+visita); con **Fijar modo** (Verde) sigue mostrando fotos o videos sin parar y, al volver, continúa donde se quedó (no
+empieza otra vez por el primero). **Pausa** (Amarillo) congela la foto o pausa el video. Si falta el servidor aparece
+"Configurá el Servidor NAS", si el NAS no responde "Sin conexión", y si la carpeta no tiene fotos o videos, "Sin fotos en
+/carpeta". Una foto o un video que no se puede abrir (o que no arranca en 15 s, o que se queda trabado) se salta; tras
+5 fallos seguidos el modo muestra un aviso y vuelve a la rotación. La lista de archivos se guarda 10 minutos: lo que
+agregues al NAS aparece en la siguiente visita pasado ese tiempo.
+
+**Formatos de video**: lo más seguro es **MP4 con H.264 y audio AAC**. HEVC (H.265), `.mov` del iPhone, MKV o WebM
+dependen del modelo de TV (si la TV no los decodifica, se saltan). El 4K depende del decodificador de cada modelo de TV;
+ante la duda, usá 1080p. **El audio Opus dentro de un MP4 no se reproduce en webOS 3** (Chromium 38 no lo soporta; es lo que
+traen muchos videos bajados de YouTube); se arregla cambiando solo el audio a AAC, sin recodificar la imagen:
+`ffmpeg -i entrada.mp4 -map 0:v:0 -map 0:a:0 -c:v copy -c:a aac -b:a 160k -movflags +faststart salida.mp4`. La interfaz de una app web en la TV es de 1920x1080,
+así que las **fotos se ven como mucho a resolución Full HD** aunque el archivo sea más grande (y una foto de muchos
+megapíxeles tarda más en cargar).
 
 Cada uno tiene sus opciones en Ajustes (se guardan en el almacenamiento local de la app). Si no hay red, los widgets con datos muestran "Sin conexión" y la rotación sigue.
 
@@ -160,8 +202,13 @@ Créditos: radio de **SomaFM** (somafm.com), independiente y financiada por sus 
 - La clave de TheSportsDB es la gratuita (`3`); CoinGecko puede limitar peticiones.
 - webOS 3.x se soporta solo mediante `dist/` (build ES5). El motor Chromium 38 **no se pudo ejecutar localmente**: se verificó que el JavaScript compilado sea ES5 válido y que no use APIs ni CSS ausentes en Chromium 38, pero la ejecución real depende de probar en la TV.
 - **No verificado en una TV real**: solo se probó en Chrome de escritorio (headless), tests de Node y capturas. No se probó el motor web de webOS, el rendimiento en el procesador de la TV, las teclas físicas del control ni `ares-package`/`ares-install` (las herramientas no estaban instaladas). La clave `resolution` de `appinfo.json` debería confirmarse contra tu versión de webOS.
+- **Fotos y videos del NAS — no verificado en la TV**: qué formatos reproduce cada modelo (HEVC, `.mov`, MKV, 4K), y si Chromium 38 envía bien la petición parcial (`Range`) que
+  lee la orientación EXIF de las fotos (si falla, la foto se muestra sin girar). Las pruebas usan una capa de medios y un
+  servidor simulados; el servidor nginx sí se probó en Docker (listados JSON, CORS, `Range`, solo lectura). Los scripts del
+  NAS (`nas/deploy.sh`, `nas/release.sh`) se probaron con dobles de Docker (`nas/deploy.test.sh`) y el bundle se armó en la
+  PC, pero **no se desplegaron todavía en el NAS real**.
 - Las fuentes BDF son de dominio público (excepto `tom-thumb`, MIT); ver `assets/fonts/README*`.
 
 ## Estructura
 
-`appinfo.json`, `index.html`, `css/`, `js/` (renderer, parser BDF, scheduler, ajustes, `compat.js`, `zones.js`, `audio.js`, `music/` (emisoras y reproductor), `widgets/`), `assets/fonts/`, `assets/music/` (MP3 incluidos), `tests/`, `tools/` (build, iconos, fuente de respaldo y render de la música), `dist/` (generado, no se versiona).
+`appinfo.json`, `index.html`, `css/`, `nas/` (servidor de fotos y videos para el NAS), `js/` (renderer, `nas.js`, `exif.js` y `media.js` (fotos y videos del NAS), parser BDF, scheduler, ajustes, `compat.js`, `zones.js`, `audio.js`, `music/` (emisoras y reproductor), `widgets/`), `assets/fonts/`, `assets/music/` (MP3 incluidos), `tests/`, `tools/` (build, iconos, fuente de respaldo y render de la música), `dist/` (generado, no se versiona).

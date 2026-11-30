@@ -9,7 +9,7 @@ test('defaults come from the catalog', () => {
   assert.strictEqual(d.global.pause_seconds, 2);
   assert.strictEqual(d.global.order, 'shuffle');
   C.WIDGETS.forEach(w => {
-    assert.strictEqual(d.widgets[w.id].enabled, true);
+    assert.strictEqual(d.widgets[w.id].enabled, !!w.def_enabled); // the NAS modes start disabled (need a server)
     w.fields.forEach(f => assert.deepStrictEqual(d.widgets[w.id].config[f.key], f.def));
   });
   assert.deepStrictEqual(d.widgets.worldclock.config.zones[0], 'Barcelona|Europe/Madrid');
@@ -17,7 +17,7 @@ test('defaults come from the catalog', () => {
 
 test('widget ids: the catalog.py ones plus the new modes', () => {
   assert.deepStrictEqual(C.WIDGETS.map(w => w.id).sort(),
-    ['aquarium', 'clock', 'countdown', 'fireplace', 'fireworks', 'forecast', 'life', 'matrixrain', 'navidad', 'phrases', 'pixelart', 'plasma', 'rates', 'sports', 'starfield', 'tetris', 'visualizer', 'word', 'worldclock']);
+    ['aquarium', 'clock', 'countdown', 'fireplace', 'fireworks', 'forecast', 'fotos', 'life', 'matrixrain', 'navidad', 'navidadvideo', 'phrases', 'pixelart', 'plasma', 'rates', 'sports', 'starfield', 'tetris', 'videos', 'visualizer', 'word', 'worldclock']);
 });
 
 test('merge ignores garbage and keeps valid values', () => {

@@ -1,0 +1,39 @@
+# Servidor de fotos y videos de eLMaTrIx para el NAS (TerraMaster, Docker 20.10). Ver README.md de esta carpeta.
+#
+# Lo usa webos/nas/deploy.sh con el binario standalone de Compose v2 (Docker 20.10 no trae el plugin `docker compose`).
+# La imagen NO se descarga en el NAS (no puede hacer `docker pull`): llega en el bundle de build-bundle.sh (`docker load`).
+#
+# Variables, en dos archivos que deploy.sh pasa juntos con `--env-file`:
+#   1. bundle.env  (lo genera build-bundle.sh): ELMATRIX_MEDIA_IMAGE (imagen fijada a una versión exacta).
+#   2. .env        (lo genera `deploy.sh init` en el directorio de datos): ELMATRIX_MEDIA_PORT y las carpetas MEDIA_<n>.
+# Las carpetas NO se escriben acá: deploy.sh las valida y genera un segundo archivo de compose (DATA/state/media.compose.yml)
+# con un volumen de solo lectura por carpeta debajo de /srv/media. Así se cambian sin editar este archivo.
+#
+#   sudo DATA/bin/docker-compose -p elmatrix-media --env-file bundle.env --env-file DATA/.env \
+#     -f compose.yml -f DATA/state/media.compose.yml up -d
+#
+# RED: `network_mode: host`. nginx escucha directamente en el puerto ELMATRIX_MEDIA_PORT del NAS, accesible desde la red de
+# casa (la TV entra por http://IP_DEL_NAS:8099). Sin red bridge de Docker no aplica el problema de TOS con los bridges `br-*`
+# (dirección link-local 169.254.x.x y puerto publicado que deja de responder), así que no hace falta `netfix` ni cron.
+name: elmatrix-media
+
+services:
+  media:
+    image: ${ELMATRIX_MEDIA_IMAGE:?falta ELMATRIX_MEDIA_IMAGE (viene en bundle.env)}
+    container_name: elmatrix-media
+    restart: unless-stopped           # Docker lo vuelve a levantar al encender el NAS
+    network_mode: host
+    environment:
+      # La imagen de nginx convierte /etc/nginx/templates/*.template en /etc/nginx/conf.d/* reemplazando las variables.
+      # El filtro limita el reemplazo a las nuestras: $request_method y compañía quedan intactas.
+      ELMATRIX_MEDIA_PORT: ${ELMATRIX_MEDIA_PORT:-8099}
+      NGINX_ENVSUBST_FILTER: ^ELMATRIX_
+    volumes:
+      # default.conf reemplaza al sitio de fábrica de la imagen, que con red host ocuparía el puerto 80 del NAS.
+      - ./nginx.conf:/etc/nginx/templates/default.conf.template:ro
+    mem_limit: 128m
+    logging:
+      driver: json-file
+      options:
+        max-size: "5m"
+        max-file: "2"

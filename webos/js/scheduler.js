@@ -121,6 +121,18 @@
     });
   };
 
+  /* Real-time wait (keeps running while paused, unlike sleep); rejects with AbortError when the signal aborts. */
+  Scheduler.prototype.wait = function (ms, signal) {
+    var self = this;
+    return new Promise(function (resolve, reject) {
+      if (signal && signal.aborted) return reject(AbortError());
+      var timer = null;
+      function onAbort() { self.clock.clearTimeout(timer); reject(AbortError()); }
+      timer = self.clock.setTimeout(function () { if (signal) signal.offAbort(onAbort); resolve(); }, ms);
+      if (signal) signal.onAbort(onAbort);
+    });
+  };
+
   Scheduler.prototype.start = function () {
     if (this.running) return this._done;
     this.running = true;
@@ -198,6 +210,7 @@
         isPinned: function () { return this.pinned; }.bind(this)
       };
       control.sleep = function (ms) { return this.sleep(ms, sig); }.bind(this);
+      control.wait = function (ms) { return this.wait(ms, sig); }.bind(this);
       this._emit('start', id);
       try {
         await this.deps.runWidget(id, control);

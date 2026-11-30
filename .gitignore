@@ -20,3 +20,4 @@ src/data/
 
 # webOS packages
 *.ipk
+webos/nas/dist/

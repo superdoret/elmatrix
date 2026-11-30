@@ -14,6 +14,28 @@
       help: 'Cuánto tiempo se muestra el widget.' };
   }
 
+  // ---- NAS media modes (real photos/videos from the user's NAS, see webos/nas/) ----
+  function nasFolder(def) {
+    return { key: 'folder', label: 'Carpeta', type: 'folder', def: def || '', help: 'Carpeta del NAS. OK para elegirla navegando por las carpetas.' };
+  }
+  function nasCommon() {
+    return [
+      { key: 'include_subfolders', label: 'Incluir subcarpetas', type: 'bool', def: true },
+      { key: 'order', label: 'Orden', type: 'select', def: 'random', options: opts(['random', 'Al azar'], ['sequence', 'En orden']) }
+    ];
+  }
+  function visitDuration() {
+    return { key: 'duration', label: 'Duración de la visita (segundos)', type: 'number', def: 120, min: 10, max: 3600, step: 10,
+      help: 'Cuánto dura cada visita antes de volver a la rotación.' };
+  }
+  function videoFields(folderDef, soundDef) {
+    var c = nasCommon();
+    return [nasFolder(folderDef), c[0],
+      { key: 'seconds_per_video', label: 'Segundos por video', type: 'number', def: 0, min: 0, max: 600, step: 5, help: '0 = el video completo.' },
+      { key: 'sound', label: 'Sonido', type: 'select', def: soundDef, options: opts(['video', 'Audio del video'], ['mute', 'Sin sonido']) },
+      c[1], visitDuration()];
+  }
+
   var CITY_PRESETS = ['Barcelona', 'Madrid', 'Buenos Aires', 'Rosario', 'Córdoba', 'Montevideo', 'Santiago', 'Lima', 'Bogotá', 'Ciudad de México'];
   var TEAM_PRESETS = ['Barcelona', 'Real Madrid', 'Boca Juniors', 'River Plate', 'Rosario Central', 'Atletico Madrid', 'Arsenal', 'Manchester City'];
 
@@ -97,6 +119,15 @@
         { key: 'scene_bolas', label: 'Escena: Bolas del árbol', type: 'bool', def: true },
         { key: 'scene_anonuevo', label: 'Escena: Año Nuevo', type: 'bool', def: true },
       ] },
+    { id: 'fotos', name: 'Fotos familiares', description: 'Tus fotos del NAS a pantalla completa, con fundido entre una y otra.', category: 'Entretenimiento', network: true, def_enabled: false,
+      fields: (function () {
+        var c = nasCommon();
+        return [nasFolder(''), c[0], { key: 'seconds_per_photo', label: 'Segundos por foto', type: 'number', def: 8, min: 3, max: 120, step: 1 }, c[1], visitDuration()];
+      })() },
+    { id: 'videos', name: 'Videos familiares', description: 'Tus videos del NAS a pantalla completa.', category: 'Entretenimiento', network: true, def_enabled: false,
+      fields: videoFields('', 'video') },
+    { id: 'navidadvideo', name: 'Navidad en video', description: 'Videos navideños guardados en tu NAS (por ejemplo clips 4K gratuitos de Pexels o Pixabay).', category: 'Entretenimiento', network: true, def_enabled: false,
+      fields: videoFields('Navidad', 'video') },
     { id: 'matrixrain', name: 'Lluvia Matrix', description: 'Columnas de caracteres verdes cayendo, como en Matrix.', category: 'Entretenimiento', network: false, def_enabled: true,
       fields: [duration(20, 5, 120)] },
     { id: 'fireplace', name: 'Chimenea', description: 'Una chimenea con fuego, troncos y brasas.', category: 'Entretenimiento', network: false, def_enabled: true,
@@ -124,7 +155,9 @@
     { key: 'music_station', label: 'Emisora de fondo', type: 'select', def: 'kissfm',
       options: STATIONS.ofKind('ambient').map(function (s) { return { value: s.id, label: s.label }; }) },
     { key: 'christmas_source', label: 'Música en Navidad', type: 'select', def: 'carols',
-      options: opts(['carols', 'Villancicos (incluidos)'], ['radio', 'Radio: Christmas Lounge (lounge navideño)']) }
+      options: opts(['carols', 'Villancicos (incluidos)'], ['radio', 'Radio: Christmas Lounge (lounge navideño)']) },
+    { key: 'nas_url', label: 'Servidor NAS', type: 'text', format: 'url', def: '',
+      help: 'Dirección del servidor de fotos, por ejemplo http://192.168.18.10:8099' }
   ];
 
   function byId(id) {

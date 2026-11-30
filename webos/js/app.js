@@ -50,7 +50,7 @@
       if (f.key === m2[2]) settings.widgets[w.id].config[f.key] = E.settings.coerceField(f, f.type === 'list' ? m2[3].split(';') : m2[3]);
     });
   });
-  var renderer, fonts, scheduler, net, model, audio = null;
+  var renderer, fonts, scheduler, net, model, audio = null, media = null;
   var lastToastId = null, settingsOpen = false, hintTimer = null, toastTimer = null, pausedByVisibility = false;
 
   function realFetch(url, opts) {
@@ -141,7 +141,7 @@
     var max = 11, start = Math.max(0, Math.min(v.cursor - 5, v.rows.length - max));
     v.rows.slice(start, start + max).forEach(function (r) {
       var rd = document.createElement('div');
-      rd.className = 'row' + (r.focus ? ' focus' : '') + (r.kind === 'action' ? ' action' : '');
+      rd.className = 'row' + (r.focus ? ' focus' : '') + (r.kind === 'action' ? ' action' : '') + (r.kind === 'status' ? ' status' : '');
       var l = document.createElement('span'); l.textContent = r.label;
       rd.appendChild(l);
       if (r.value !== '') {
@@ -157,7 +157,10 @@
   function openSettings() {
     model = new E.settingsmodel.SettingsModel(settings, {
       onChange: function () { store.save(); applyAudio(); updateSoundHint(); },
-      getPin: function () { return scheduler.pinned; }, setPin: function (on) { scheduler.setPin(on); }
+      getPin: function () { return scheduler.pinned; }, setPin: function (on) { scheduler.setPin(on); },
+      // folder browser of the NAS modes: fresh listing every time (ttl 0), redraw when it arrives
+      loadListing: function (url) { return net.getJson(url, 0); },
+      onUpdate: function () { if (settingsOpen) renderSettings(); }
     });
     settingsOpen = true;
     settingsEl.hidden = false;
@@ -211,13 +214,17 @@
     if (id === 'navidad' && params.get('scene')) { cfg = Object.assign({}, cfg, { scene_only: params.get('scene') }); } // dev/test: one scene only
     var fb = renderer.fb;
     fb.clear(0);
+    var hideMedia = function () { if (media) media.hide(); };
+    control.signal.onAbort(hideMedia); // skip/prev: stop a playing video at once
     var ctx = E.context.createContext({
       fb: fb, fonts: fonts, cfg: cfg, control: control, net: net, rng: rng, audio: audio,
+      media: media, nasUrl: settings.global.nas_url,
       present: function () { renderer.markDirty(); },
       name: E.catalog.byId(id).name.toUpperCase(),
       nowMs: function () { return Date.now() + timeOffset; }
     });
-    var release = function () { if (audio) audio.setTrack(null); }; // back to the default track
+    // back to the default track, media layer hidden, music resumed if a video with sound suspended it
+    var release = function () { control.signal.offAbort(hideMedia); if (media) media.hide(); if (audio) { audio.setTrack(null); audio.resume(); } };
     return widget.run(ctx).then(release, function (err) { release(); throw err; });
   }
 
@@ -255,6 +262,7 @@
   function boot() {
     renderer = new E.renderer.Renderer(canvas, E.fb);
     net = new E.net.Net({ fetch: realFetch, now: function () { return Date.now(); } });
+    media = E.media.createMedia({ doc: document });
     scheduler = new E.scheduler.Scheduler({
       getEnabled: enabledIds,
       getPauseSeconds: function () { return only ? 0 : settings.global.pause_seconds; },
