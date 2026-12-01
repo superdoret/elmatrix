@@ -196,6 +196,14 @@ WIDGETS: Tuple[Widget, ...] = (
                      min=1, max=10, step=1),
                _duration(60, 10, 600),
            )),
+    Widget("navidad", "Navidad", "Escenas navideñas animadas: árbol, muñeco de nieve, pueblo nevado "
+           "y el trineo de Papá Noel.",
+           "Entretenimiento", module="widgets.navidad",
+           settings=(
+               Field("scene_seconds", "Segundos por escena", "number", 12,
+                     "Cuánto dura cada escena antes del fundido a la siguiente.", min=4, max=60, step=1),
+               _duration(48, 6, 300),
+           )),
 )
 
 _BY_ID = {w.id: w for w in WIDGETS}

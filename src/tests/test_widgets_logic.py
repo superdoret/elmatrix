@@ -17,7 +17,8 @@ sys.path.insert(0, os.path.join(SRC, "simulator"))
 import net
 import paths
 import widget_base
-from widgets import countdown, forecast, news, notify, pixelart, rates, sports, sysinfo, worldclock
+from widgets import (countdown, forecast, navidad, news, notify, pixelart, rates, sports, sysinfo,
+                     worldclock)
 
 
 class FakeResponse(object):
@@ -487,6 +488,94 @@ class NewsTests(unittest.TestCase):
         self.assertEqual(news.start_index(7, 5), 2)
         self.assertEqual(news.start_index("x", 5), 0)
         self.assertEqual(news.start_index(3, 0), 0)
+
+
+class NavidadTest(unittest.TestCase):
+    W, H = 64, 32
+
+    @staticmethod
+    def lit(frame):
+        data = frame.data
+        return sum(1 for i in range(0, len(data), 3) if data[i] or data[i + 1] or data[i + 2])
+
+    def test_four_scenes(self):
+        self.assertEqual([s.id for s in navidad.SCENES], ["arbol", "muneco", "pueblo", "trineo"])
+        for s in navidad.SCENES:
+            self.assertTrue(s.name)
+
+    def test_every_scene_draws_a_full_panel_frame(self):
+        for scene in navidad.SCENES:
+            with self.subTest(scene=scene.id):
+                frame = navidad.render_scene(scene, 1.0, self.W, self.H, seed=3)
+                self.assertEqual((frame.w, frame.h), (self.W, self.H))
+                self.assertEqual(len(frame.data), self.W * self.H * 3)
+                self.assertGreater(self.lit(frame), self.W * self.H // 2)  # backgrounds fill the panel
+
+    def test_every_scene_is_animated(self):
+        for scene in navidad.SCENES:
+            with self.subTest(scene=scene.id):
+                a = navidad.render_scene(scene, 2.0, self.W, self.H, seed=3)
+                b = navidad.render_scene(scene, 2.7, self.W, self.H, seed=3)
+                self.assertNotEqual(a.data, b.data)
+
+    def test_rendering_is_deterministic(self):
+        scene = navidad.SCENES[0]
+        self.assertEqual(navidad.render_scene(scene, 1.3, self.W, self.H, seed=5).data,
+                         navidad.render_scene(scene, 1.3, self.W, self.H, seed=5).data)
+
+    def test_frame_clips_out_of_bounds_drawing(self):
+        frame = navidad.Frame(4, 3)
+        frame.px(-1, 0, (255, 0, 0))
+        frame.px(4, 0, (255, 0, 0))
+        frame.rect(2, 1, 10, 10, (0, 255, 0))
+        self.assertEqual(frame.get(2, 1), (0, 255, 0))
+        self.assertEqual(frame.get(3, 2), (0, 255, 0))
+        self.assertEqual(frame.get(0, 0), (0, 0, 0))
+        self.assertEqual(len(frame.data), 4 * 3 * 3)
+
+    def test_mix_and_dim(self):
+        a, b = navidad.Frame(2, 1), navidad.Frame(2, 1)
+        a.px(0, 0, (200, 100, 0))
+        b.px(0, 0, (0, 100, 200))
+        self.assertEqual(navidad.mix(a, b, 0.0).data, a.data)
+        self.assertEqual(navidad.mix(a, b, 1.0).data, b.data)
+        self.assertEqual(navidad.mix(a, b, 0.5).get(0, 0), (100, 100, 100))
+        self.assertEqual(navidad.dim(a, 0.5).get(0, 0), (100, 50, 0))
+        self.assertEqual(navidad.dim(a, 1.0).data, a.data)
+
+    def test_timeline_cross_fades_between_scenes(self):
+        tl = lambda t: navidad.timeline(t, total=30.0, scene_seconds=10.0, fade=2.0)  # noqa: E731
+        self.assertEqual(tl(0.0), (0, 0.0, 0.0, 0.0))           # fades in from black
+        self.assertEqual(tl(5.0), (0, 5.0, 0.0, 1.0))           # steady
+        k, local, mix, bright = tl(9.0)                          # halfway through the cross-fade
+        self.assertEqual((k, local, bright), (0, 9.0, 1.0))
+        self.assertAlmostEqual(mix, 0.5)
+        self.assertEqual(tl(10.5)[:3], (1, 0.5, 0.0))           # next scene continues its own clock
+        k, local, mix, bright = tl(29.0)                         # last scene: no next one, fades out
+        self.assertEqual((k, mix), (2, 0.0))
+        self.assertAlmostEqual(bright, 0.5)
+
+    def test_scene_count(self):
+        self.assertEqual(navidad.scene_count(30, 10), 3)
+        self.assertEqual(navidad.scene_count(31, 10), 4)
+        self.assertEqual(navidad.scene_count(5, 10), 1)
+
+    def test_scene_order_shows_every_scene_and_never_repeats_back_to_back(self):
+        for seed in range(20):
+            order = navidad.scene_order(10, 4, random.Random(seed))
+            self.assertEqual(len(order), 10)
+            self.assertEqual(sorted(order[:4]), [0, 1, 2, 3])
+            self.assertEqual(sorted(order[4:8]), [0, 1, 2, 3])
+            self.assertTrue(all(a != b for a, b in zip(order, order[1:])), order)
+        self.assertEqual(navidad.scene_order(3, 1, random.Random(1)), [0, 0, 0])
+
+    def test_snow_stays_on_the_panel(self):
+        flakes = navidad.make_snow(random.Random(2), 30, self.W, self.H)
+        for t in (0.0, 1.7, 55.3, 1000.1):
+            for x, y in navidad.snow_positions(flakes, t, self.W, self.H):
+                self.assertTrue(0 <= x < self.W and 0 <= y < self.H, (t, x, y))
+        self.assertNotEqual(navidad.snow_positions(flakes, 0.0, self.W, self.H),
+                            navidad.snow_positions(flakes, 0.5, self.W, self.H))
 
 
 if __name__ == "__main__":

@@ -7,7 +7,7 @@ import settings
 
 LEGACY = ["phrases", "word", "clock", "weather", "commands", "images", "tetris"]
 NEW = ["rates", "sysinfo", "sports", "worldclock", "countdown", "forecast",
-       "notifications", "pixelart", "news"]
+       "notifications", "pixelart", "news", "navidad"]
 
 
 class CatalogTest(unittest.TestCase):
@@ -56,6 +56,16 @@ class CatalogTest(unittest.TestCase):
         self.assertEqual(defaults["nas_url"], "")
         self.assertEqual(defaults["topics"][0], "España||ES")
         self.assertEqual(len(defaults["topics"]), 5)
+
+    def test_navidad_is_an_offline_entertainment_widget(self):
+        w = catalog.get("navidad")
+        self.assertEqual(w.module, "widgets.navidad")
+        self.assertEqual(w.category, "Entretenimiento")
+        self.assertFalse(w.uses_network)
+        self.assertTrue(w.default_enabled)
+        defaults = w.defaults()
+        self.assertEqual(defaults["scene_seconds"], 12)
+        self.assertEqual(defaults["duration"], 48)
 
     def test_to_dict_is_json_serialisable(self):
         import json

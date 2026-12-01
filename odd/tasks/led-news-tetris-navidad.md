@@ -34,7 +34,7 @@ not just scaled.
 - [x] T2 Tetris clock colon (route: delegated writer). Revised: the Tetris clock already exists (widget `tetris`,
   `src/tetris.py` + `src/tetris_led.py`); it formats `'%H %M'` so no colon is drawn. Draw the `:` glyph (`a58`) narrow
   in the half-width gap so HH:MM still fits 64 px. Also fix the wrong catalog description ("Tetris jugando solo").
-- [ ] T3 `navidad` widget + catalog + tests + README (route: delegated writer).
+- [x] T3 `navidad` widget + catalog + tests + README (route: delegated writer).
 - [ ] T4 Constant flicker on the real panel (user report). Waiting for Pi diagnostics (model, snd_bcm2835, isolcpus,
   refresh rate). Known code bug: `--led-scan-mode` is parsed but never applied to `options` in `src/base.py`.
 
@@ -66,5 +66,19 @@ not just scaled.
 - Headless simulator run of `tetris.py`: lit columns 2..61 of 64; colon at columns 30-33, digits at 2-13, 16-27,
   36-47, 50-61 (no overlap). Digit positions are unchanged vs the old `HH MM` layout.
 
+### T3 navidad (done)
+- Files: `src/widgets/navidad.py` (new), `src/catalog.py` (`navidad`, Entretenimiento, no network, on by default;
+  fields scene_seconds 12 [4-60], duration 48 s [6-300]), `src/tests/test_widgets_logic.py` (NavidadTest),
+  `src/tests/test_catalog.py`, `README.md`.
+- Design: 4 scenes redrawn for 64x32 (arbol: tree with twinkling lights, star and presents; muneco: waving snowman
+  under the moon; pueblo: village with lit windows and chimney smoke; trineo: Santa's sleigh crossing the moon over
+  rooftops), all with falling snow. Scenes draw into a pure `Frame` buffer; the widget cross-fades the last 1.5 s of
+  each scene into the next (`timeline`), fades in/out at the edges of the visit, and pushes frames with `SetImage`.
+  Scene order is a shuffle-bag without back-to-back repeats. Smoke's catalog-driven list picks it up automatically.
+- RED: `python3 -m unittest discover -s tests` -> Ran 88, FAILED (failures=1, errors=2): `cannot import name 'navidad'`,
+  catalog ids missing `navidad`, `catalog.get("navidad")` is None.
+- GREEN: same command -> Ran 153 tests, OK. Smoke -> 10 widgets, 0 failures (`navidad PASS 2048 n/a 6.0`).
+  Visual check of each scene and a 50% cross-fade rendered to PNG; ~2.5 ms per scene frame on the dev machine.
+
 ## Next step
-T3.
+T4 (waiting for Pi diagnostics).

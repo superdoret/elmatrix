@@ -114,6 +114,7 @@ Invoke-RestMethod -Method Post -Uri http://localhost:8080/api/notify -Credential
 | Notificaciones | Mensajes enviados por API/panel; no entra en la rotación | color, segundos y cola máxima por defecto | No |
 | Pixel art | Escena día/noche o Snake solo | estilo, mostrar hora, duración | No |
 | Noticias | Titulares de Google Noticias por tema, en marquesina; desactivado por defecto | servidor NAS, temas `Etiqueta\|búsqueda\|país` (ES o AR), titulares por tema, duración | Sí (vía el NAS) |
+| Navidad | Escenas navideñas animadas (árbol, muñeco de nieve, pueblo nevado, trineo de Papá Noel) con fundido entre ellas | segundos por escena, duración | No |
 
 Sin internet, los widgets que lo usan muestran "Sin conexion" (o datos en caché) y el resto sigue funcionando.
 Ninguno necesita claves de API.
