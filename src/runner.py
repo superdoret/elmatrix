@@ -23,6 +23,9 @@ BASE_ARGS = (
     "--led-cols=64",
     "--led-gpio-mapping=adafruit-hat",
     "--led-slowdown-gpio=4",
+    # Keep root after hardware init: the library otherwise drops to 'daemon',
+    # which cannot reach the data dir under /home/<user> (settings, caches).
+    "--led-no-drop-privs",
 )
 SLEEP_SLICE = 0.05
 
