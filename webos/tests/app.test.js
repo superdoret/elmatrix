@@ -70,6 +70,33 @@ test('Net: HTTP errors and timeouts reject', async () => {
   await assert.rejects(none.getJson('x', 0), /fetch unavailable/);
 });
 
+test('Net.getText: same TTL cache, stale fallback and errors as getJson', async () => {
+  let calls = 0, fail = false, now = 1000;
+  const net = new Net({
+    now: () => now,
+    fetch: async () => { calls++; if (fail) throw new Error('down'); return { ok: true, text: async () => '<rss>' + calls + '</rss>' }; }
+  });
+  assert.strictEqual(await net.getText('u', 60000), '<rss>1</rss>');
+  assert.strictEqual(await net.getText('u', 60000), '<rss>1</rss>');
+  assert.strictEqual(calls, 1);
+  now += 61000; fail = true;
+  assert.strictEqual(await net.getText('u', 60000), '<rss>1</rss>'); // stale fallback
+  await assert.rejects(net.getText('other', 60000), /down/);
+  const bad = new Net({ fetch: async () => ({ ok: false, status: 502 }) });
+  await assert.rejects(bad.getText('x', 0), /HTTP 502/);
+  const hang = new Net({ fetch: () => new Promise(() => {}), timeoutMs: 20 });
+  await assert.rejects(hang.getText('x', 0), /timeout/);
+});
+test('Net: text and JSON caches for the same URL do not collide', async () => {
+  let calls = 0;
+  const net = new Net({ fetch: async () => { calls++; return { ok: true, json: async () => ({ n: calls }), text: async () => 'raw' + calls }; } });
+  assert.deepStrictEqual(await net.getJson('u', 60000), { n: 1 });
+  assert.strictEqual(await net.getText('u', 60000), 'raw2');
+  assert.deepStrictEqual(await net.getJson('u', 60000), { n: 1 });
+  assert.strictEqual(await net.getText('u', 60000), 'raw2');
+  assert.strictEqual(calls, 2);
+});
+
 // ---- settings model (remote-only navigation) -------------------------------------------------
 function model() {
   const settings = S.defaults();
@@ -229,6 +256,16 @@ test('ctx.loop runs frames for the requested time and stops when draw returns "s
   let n = 0;
   await ctx.loop(10, 100, () => (++n === 3 ? 'stop' : undefined));
   assert.strictEqual(n, 3);
+});
+
+test('ctx.getText delegates to the network layer and rejects without one', async () => {
+  const calls = [];
+  const net = { getText: (url, ttl) => { calls.push([url, ttl]); return Promise.resolve('<rss/>'); } };
+  const ctx = createContext({ fb: new Framebuffer(20, 10), fonts: {}, cfg: {}, control: fakeControl(), net });
+  assert.strictEqual(await ctx.getText('http://nas/news/rss', 900000), '<rss/>');
+  assert.deepStrictEqual(calls, [['http://nas/news/rss', 900000]]);
+  const bare = createContext({ fb: new Framebuffer(20, 10), fonts: {}, cfg: {}, control: fakeControl() });
+  await assert.rejects(bare.getText('x', 0), /no network layer/);
 });
 
 test('ctx.loop and ctx.abortable reject with AbortError when skipped', async () => {

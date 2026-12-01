@@ -17,7 +17,7 @@ Parámetros de URL útiles para pruebas:
 
 | Parámetro | Efecto |
 |-----------|--------|
-| `?only=clock` | Muestra solo un widget (`clock`, `worldclock`, `countdown`, `rates`, `forecast`, `sports`, `phrases`, `word`, `pixelart`) |
+| `?only=clock` | Muestra solo un widget (`clock`, `worldclock`, `countdown`, `rates`, `forecast`, `sports`, `news`, `phrases`, `word`, `pixelart`) |
 | `&time=14:07` | Congela la hora actual |
 | `&offline=1` | Simula que no hay red |
 | `&set=pixelart.style:scene` | Cambia una opción sin guardarla (varias separadas por coma) |
@@ -27,9 +27,9 @@ Parámetros de URL útiles para pruebas:
 
 ## Línea de créditos
 
-En la parte inferior de la pantalla, en todos los modos, aparece "Desarrollado por Matias Toro" a la izquierda y la versión (por ejemplo "v1.4.2") a la derecha. El texto está en un solo sitio (`index.html`, elemento `#credit`) y un test comprueba que llega a `dist/index.html`. La versión sale de `appinfo.json`: el build la inyecta en `dist/index.html` y, si abrís `index.html` directamente para desarrollar, la app la lee de `appinfo.json`. Los Ajustes también la muestran.
+En la parte inferior de la pantalla, en todos los modos, aparece "Desarrollado por Matias Toro" a la izquierda y la versión (por ejemplo "v1.5.0") a la derecha. El texto está en un solo sitio (`index.html`, elemento `#credit`) y un test comprueba que llega a `dist/index.html`. La versión sale de `appinfo.json`: el build la inyecta en `dist/index.html` y, si abrís `index.html` directamente para desarrollar, la app la lee de `appinfo.json`. Los Ajustes también la muestran.
 
-**Cambiar la versión**: editá `"version"` en `appinfo.json` y en `package.json` (y `package-lock.json`); un test comprueba que coincidan. webOS exige el formato x.y.z. El paquete se llama según la versión: `com.elmatrix.tv_1.4.2_all.ipk`. La rejilla de LEDs reserva una franja inferior del 6,5 % de la altura para esa línea, así que no tapa el contenido.
+**Cambiar la versión**: editá `"version"` en `appinfo.json` y en `package.json` (y `package-lock.json`); un test comprueba que coincidan. webOS exige el formato x.y.z. El paquete se llama según la versión: `com.elmatrix.tv_1.5.0_all.ipk`. La rejilla de LEDs reserva una franja inferior del 6,5 % de la altura para esa línea, así que no tapa el contenido.
 
 ## Compilar para el televisor (ES5)
 
@@ -49,8 +49,8 @@ Requisitos: TV LG con webOS 3.x o superior, cuenta de LG Developer y la app **De
 
 1. Instalá las herramientas: `npm i -g @webos-tools/cli`
 2. Registrá la TV: `ares-setup-device` (agregá un dispositivo con la IP de la TV, puerto 9922, usuario `prisoner`)
-3. Compilá y empaquetá: `npm run build` y luego `ares-package dist` (genera `com.elmatrix.tv_<versión>_all.ipk`, por ejemplo `com.elmatrix.tv_1.4.2_all.ipk`)
-4. Instalá: `ares-install --device <nombre> com.elmatrix.tv_1.4.2_all.ipk`
+3. Compilá y empaquetá: `npm run build` y luego `ares-package dist` (genera `com.elmatrix.tv_<versión>_all.ipk`, por ejemplo `com.elmatrix.tv_1.5.0_all.ipk`)
+4. Instalá: `ares-install --device <nombre> com.elmatrix.tv_1.5.0_all.ipk`
 5. Abrila: `ares-launch --device <nombre> com.elmatrix.tv`
 
 Resultado esperado: aparece la app "eLMaTrIx" en la TV y empieza a rotar widgets. Si la pantalla queda negra, mirá la consola con `ares-inspect --device <nombre> --app com.elmatrix.tv --open`.
@@ -81,6 +81,8 @@ Reloj, Reloj mundial, **Reloj Tetris**, Cuenta regresiva, Cotizaciones (CoinGeck
 Modos visuales (no necesitan red): **Navidad** (galería de 15 escenas, ver abajo), **Lluvia Matrix**, **Chimenea**, **Acuario**, **Fuegos artificiales**, **Plasma**, **Juego de la vida** (se reinicia solo si se estanca), **Estrellas** y **Visualizador de música** (barras de espectro; si no hay sonido muestra un espectro simulado).
 
 Fotos y videos reales del NAS (necesitan un servidor en el NAS, vienen desactivados): **Fotos familiares**, **Videos familiares** y **Navidad en video** (ver abajo).
+
+**Noticias** (titulares de Google Noticias por tema; también necesita el servidor del NAS y viene desactivado, ver abajo).
 
 ### Reloj Tetris
 
@@ -143,6 +145,29 @@ así que las **fotos se ven como mucho a resolución Full HD** aunque el archivo
 megapíxeles tarda más en cargar).
 
 Cada uno tiene sus opciones en Ajustes (se guardan en el almacenamiento local de la app). Si no hay red, los widgets con datos muestran "Sin conexión" y la rotación sigue.
+
+### Noticias
+
+Titulares de **Google Noticias** por tema, uno por vez: arriba el tema (por ejemplo **CASTELLÓN**) y el número de
+titular, en el medio el titular (hasta 3 líneas con letra grande; si es muy largo usa letra chica) y abajo el medio y
+hace cuánto se publicó ("hace 25 min", "hace 3 h" o el día). Recorre los titulares de cada tema y pasa al siguiente; la
+visita siguiente continúa donde quedó.
+
+Google Noticias no deja que una app de la TV lea su RSS directamente (no manda cabeceras CORS), así que la TV lo pide a
+través del **servidor del NAS** (`/news/rss`, ver [nas/README.md](nas/README.md#noticias-proxy-de-google-noticias)): hace
+falta tener configurado **Ajustes → Servidor NAS** y haber desplegado en el NAS la versión 1.5.0 o posterior.
+
+Opciones:
+
+- **Temas**: uno por línea con el formato `Etiqueta|búsqueda|país` (país `ES` o `AR`; si falta, `ES`). Búsqueda vacía =
+  portada del país. Por defecto: `España||ES`, `Castellón|Castellón|ES`, `Sant Jordi|"Sant Jordi" Castellón|ES`,
+  `Argentina||AR` y `Rosario|Rosario Santa Fe|AR`. Las comillas buscan la frase exacta.
+- **Titulares por tema** (4, de 1 a 10), **Segundos por titular** (7, de 3 a 30) y **Duración de la visita** (60 s,
+  de 10 a 600).
+
+Cada tema se pide como mucho cada 15 minutos. Sin servidor configurado aparece "Configurá el Servidor NAS"; si ningún
+tema responde, "Sin conexión" (si alguno responde, se muestran los que sí); si no hay titulares, "Sin noticias".
+Para probarlo solo: `index.html?only=news`.
 
 ## Música de fondo
 
