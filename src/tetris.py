@@ -20,7 +20,7 @@ class RunText(Base):
 
             tetris.make_canvas(self.matrix.height, self.matrix.width , 0)
 
-            now = time.strftime('%H %M', time.localtime(time.time()))
+            now = time.strftime('%H:%M', time.localtime(time.time()))
 
             tetris.set_scale(2)
             tetris.set_bottom_shift(0)

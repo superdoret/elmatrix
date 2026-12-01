@@ -1174,21 +1174,43 @@ class TetrisChar():
         return  mycanvas, rcanv, ret
 
 
+NARROW_CHARS = ' :'
+
+
+def layout(xpos, text):
+    """Return [(char, x)] with the block x of each drawn char.
+
+    ' ' and ':' advance half a cell, so "HH:MM" keeps the "HH MM" width
+    (fits 64 px at scale 2). ':' is drawn in that half-cell gap, centered
+    between the origins of its neighbours: its glyph (blocks 2..3 of a
+    6-block cell) then sits in the middle of the free columns.
+    """
+    cell = CHAR_WIDTH + CHAR_KERNING
+    placed = []
+    index = 0.0
+    for ch in text:
+        if ch in NARROW_CHARS:
+            if ch == ':':
+                left = xpos + int(cell * (index - 1))
+                right = xpos + int(cell * (index + 0.5))
+                placed.append((ch, (left + right) // 2))
+            index += 0.5
+            continue
+        placed.append((ch, xpos + int(cell * index)))
+        index += 1.0
+    return placed
+
+
 class TetrisString():
     def __init__(self, xpos, ypos, str):
         self.xpos = xpos
         self.ypos = ypos
         self.scale = scale
         self.string = []
-        index = 0.0
-        for ascii in str:
-            if ascii == ' ':
-                index += 0.5
-                continue
-            A = TetrisChar(xpos + int((CHAR_WIDTH + CHAR_KERNING)*index), ypos, scale)
+        for ascii, x in layout(xpos, str):
+            A = TetrisChar(x, ypos, scale)
             A.set_char(ascii)
             self.string.append(A)
-            index += 1.0
     def animate(self, matrix, led_buffer):
         global canvas
         tcanv = canvas.copy()

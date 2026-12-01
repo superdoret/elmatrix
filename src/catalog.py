@@ -96,7 +96,7 @@ WIDGETS: Tuple[Widget, ...] = (
                Field("duration", "Duración (segundos)", "number", 30,
                      "Cuánto tiempo se muestra el GIF.", min=5, max=300, step=1),
            )),
-    Widget("tetris", "Tetris", "Tetris jugando solo.",
+    Widget("tetris", "Tetris", "Reloj con la hora (HH:MM) formada por piezas de Tetris que caen.",
            "Entretenimiento", script="tetris.py"),
     # ---- new widgets --------------------------------------------------
     Widget("rates", "Cotizaciones", "Precio de criptomonedas y dólar en Argentina.",

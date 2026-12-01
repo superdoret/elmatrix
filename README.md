@@ -104,7 +104,7 @@ Invoke-RestMethod -Method Post -Uri http://localhost:8080/api/notify -Credential
 | Clima | Temperatura actual de una ciudad | ciudad (vacía = al azar) | Sí |
 | Comandos | Comandos de terminal parpadeando | - | No |
 | Imágenes | GIF animado al azar | duración | No |
-| Tetris | Tetris jugando solo | - | No |
+| Tetris | Reloj con la hora (HH:MM) formada por piezas de Tetris que caen | - | No |
 | Cotizaciones | Cripto (CoinGecko) y dólar ARS (dolarapi.com) | monedas, referencia USD/EUR, dólar y tipo, duración | Sí |
 | Sistema | CPU, temperatura, RAM, disco y ping | qué mostrar, host de ping, duración | No (el ping es opcional) |
 | Deportes | Último resultado y próximo partido (TheSportsDB) | equipo, clave de API, duración | Sí |

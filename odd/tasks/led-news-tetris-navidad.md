@@ -31,8 +31,12 @@ not just scaled.
 
 ## Tasks
 - [x] T1 `news` widget + catalog + tests + README (route: delegated writer, trigger: 2+ non-trivial files).
-- [ ] T2 `tetrisclock` widget + catalog + tests + README (route: delegated writer).
+- [x] T2 Tetris clock colon (route: delegated writer). Revised: the Tetris clock already exists (widget `tetris`,
+  `src/tetris.py` + `src/tetris_led.py`); it formats `'%H %M'` so no colon is drawn. Draw the `:` glyph (`a58`) narrow
+  in the half-width gap so HH:MM still fits 64 px. Also fix the wrong catalog description ("Tetris jugando solo").
 - [ ] T3 `navidad` widget + catalog + tests + README (route: delegated writer).
+- [ ] T4 Constant flicker on the real panel (user report). Waiting for Pi diagnostics (model, snd_bcm2835, isolcpus,
+  refresh rate). Known code bug: `--led-scan-mode` is parsed but never applied to `options` in `src/base.py`.
 
 ## Acceptance
 - Unit tests green; smoke test renders pixels for each new widget in the simulator.
@@ -52,5 +56,15 @@ not just scaled.
   too (measured width == drawn text). `nas_url` is a widget setting (the LED app has no global NAS setting).
   Rotation continues across visits via `data/news_state.json`. Feeds are fetched in parallel (6 s timeout, 15 min cache).
 
+### T2 Tetris clock colon (done)
+- Files: `src/tetris_led.py` (pure `layout(xpos, text)`; `TetrisString` uses it; ' ' and ':' advance half a cell,
+  ':' placed at the midpoint of its neighbours' origins so its glyph is centered in the free columns),
+  `src/tetris.py` (`'%H:%M'`), `src/catalog.py` + `README.md` (description: clock built from falling Tetris pieces),
+  `src/tests/test_tetris_led.py` (new).
+- RED: `python3 -m unittest discover -s tests` -> Ran 142, FAILED (errors=5): `module 'tetris_led' has no attribute 'layout'`.
+- GREEN: same command -> Ran 142 tests, OK. Smoke -> 9 widgets, 0 failures (smoke does not cover legacy scripts).
+- Headless simulator run of `tetris.py`: lit columns 2..61 of 64; colon at columns 30-33, digits at 2-13, 16-27,
+  36-47, 50-61 (no overlap). Digit positions are unchanged vs the old `HH MM` layout.
+
 ## Next step
-T2.
+T3.
