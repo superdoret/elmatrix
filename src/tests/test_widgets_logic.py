@@ -247,6 +247,11 @@ class WorldclockTests(unittest.TestCase):
         self.assertEqual(worldclock.format_time(now, "UTC", False), "3:30p")
         self.assertEqual(worldclock.format_time(now.replace(hour=0), "UTC", False), "12:30a")
 
+    def test_every_page_of_cities_is_shown(self):
+        # 14 cities = 4 pages of 4; a 10 s visit used to show only 3 of them
+        page_seconds, total = worldclock.visit_plan(4, 10)
+        self.assertEqual((page_seconds, total), (3.0, 12.0))
+
     def test_invalid_zone_is_none_not_a_crash(self):
         now = datetime(2024, 1, 15, 15, 30, tzinfo=timezone.utc)
         for bad in ("Nowhere/City", "", "../../etc/passwd", "Europe/"):
@@ -273,6 +278,17 @@ class CountdownTests(unittest.TestCase):
                          [("today", 0), ("soon", 2), ("far", 52)])
         with_past = countdown.build_rows(events, self.TODAY, show_past=True)
         self.assertEqual(with_past[-1][0], "past")
+
+    def test_every_event_gets_a_page_in_one_visit(self):
+        # 5 events in an 8 s visit used to show only the first 2-3 of them
+        page_seconds, total = countdown.visit_plan(5, 8)
+        self.assertGreaterEqual(page_seconds, countdown.MIN_PAGE)
+        shown = {countdown.row_index(t / 10.0, page_seconds, 5) for t in range(int(total * 10))}
+        self.assertEqual(shown, {0, 1, 2, 3, 4})
+        self.assertEqual(countdown.visit_plan(2, 8), (4.0, 8.0))  # fits: duration split evenly
+
+    def test_row_index_never_runs_past_the_last_event(self):
+        self.assertEqual(countdown.row_index(99.0, 3.0, 4), 3)
 
     def test_describe(self):
         self.assertEqual(countdown.describe(0)[0], "HOY")

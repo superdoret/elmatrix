@@ -1,7 +1,9 @@
 """Days left until important dates (`Name|YYYY-MM-DD` per line)."""
 from datetime import date, datetime
 
-from widget_base import Widget, run_widget, ascii_fold, WHITE, YELLOW, GREEN, RED, CYAN
+from widget_base import Widget, run_widget, ascii_fold, page_plan, WHITE, YELLOW, GREEN, RED, CYAN
+
+MIN_PAGE = 3.0
 
 
 def parse_events(lines):
@@ -41,6 +43,15 @@ def describe(days):
     return str(-days), "dia atras" if days == -1 else "dias atras", RED
 
 
+def visit_plan(count, duration):
+    """-> (seconds per event, visit seconds): every event gets a page, even past the duration."""
+    return page_plan(count, duration, MIN_PAGE)
+
+
+def row_index(t, page_seconds, count):
+    return min(int(t / page_seconds), count - 1)
+
+
 class Countdown(Widget):
     widget_id = "countdown"
 
@@ -50,12 +61,12 @@ class Countdown(Widget):
         if not rows:
             self.show_message(["Sin eventos"], color=YELLOW, seconds=3)
             return
-        page_seconds = max(3.0, self.duration() / len(rows))
+        page_seconds, total = visit_plan(len(rows), self.duration())
         small = self.load_font("5x8.bdf")
         big = self.load_font("9x15B.bdf")
 
         def draw(canvas, t):
-            name, days = rows[int(t / page_seconds) % len(rows)]
+            name, days = rows[row_index(t, page_seconds, len(rows))]
             text, caption, color = describe(days)
             if days == 0 and int(t * 2) % 2:
                 color = YELLOW  # blink on the day itself
@@ -65,7 +76,7 @@ class Countdown(Widget):
             if caption:
                 self.draw_text(canvas, small, caption, WHITE, top=25, align="center")
 
-        self.play(max(1.0, self.remaining()), draw, fps=4)
+        self.play(total, draw, fps=4)
 
 
 if __name__ == "__main__":

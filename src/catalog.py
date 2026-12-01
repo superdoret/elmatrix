@@ -163,7 +163,8 @@ WIDGETS: Tuple[Widget, ...] = (
            "Reloj", module="widgets.countdown",
            settings=(
                Field("events", "Eventos", "list", ["Ano nuevo|2027-01-01"],
-                     "Uno por línea con el formato Nombre|AAAA-MM-DD."),
+                     "Uno por línea con el formato Nombre|AAAA-MM-DD. Se muestran todos, uno tras otro "
+                     "(si no caben en la duración, la visita se alarga)."),
                Field("show_past", "Mostrar eventos pasados", "bool", False),
                _duration(8),
            )),

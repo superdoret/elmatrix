@@ -42,7 +42,7 @@ not just scaled.
 - [x] T6 Tetris colon blinks once per second (1d170c3).
 - [x] T7 Web panel city picker (user report): Clima can't pick a city. Clima and Reloj mundial need a searchable
   city selector (type → suggestions → chosen list), not free text. Clima picks cities/weather points (lat/lon).
-- [ ] T8 Cuenta regresiva shows only the first event; must show all of the list.
+- [x] T8 Cuenta regresiva shows only the first event; must show all of the list.
 - [ ] T9 Clima vs Pronóstico are confusing: make the difference explicit (names/descriptions) and share the same city picker.
 - [ ] T10 Noticias says "configure the NAS URL" but the user can't find `nas_url` in the web panel.
 
@@ -115,6 +115,17 @@ not just scaled.
   geo `Rosario` -> `Rosario|-32.9468|-60.6393` first; `q=a` -> 400; PUT weather city list -> saved; PUT zone
   `X|Mars/Base` -> 400 "zona horaria desconocida"; run weather -> "Clima se mostró bien". Playwright: typed
   "Castell", picked the first suggestion, saved -> config contains `Castellón de la Plana|39.9857|-0.0493`.
+
+### T8 countdown shows every event (done; route: inline)
+- Root cause: `page_seconds = max(3, duration / n)` with `play(remaining())`: once n * 3 s exceeded the duration
+  (default 8 s -> more than 2 events) the visit ended before the later pages, and every visit restarted at event 0,
+  so the last events were never shown. Same bug in Reloj mundial with more than 2 pages (8+ cities at 10 s).
+- Fix: `countdown.visit_plan`/`worldclock.visit_plan` (both on `widget_base.page_plan`): the duration is split
+  evenly, each page gets at least 3 s, and the visit grows to show all of them; `row_index` clamps to the last one.
+  Field help says so. The scheduler has no per-widget timeout, so a longer visit is safe.
+- RED: Ran 190, FAILED (errors=3): `countdown` has no `visit_plan`/`row_index`, `worldclock` has no `visit_plan`.
+- GREEN: Ran 190 tests, OK. Smoke 11 widgets, 0 failures. Simulator: 5 events at duration 8 -> visit 15.2 s,
+  frames at 1/4/7/10/13 s showed Navidad, Ano nuevo, Reyes, Pascua, Verano.
 
 ## Next step
 T4 (waiting for Pi diagnostics).
