@@ -56,6 +56,27 @@ class TetrisClockLayoutTest(unittest.TestCase):
         with_space = [x for _, x in tetris_led.layout(CLOCK_XPOS, "12 34")]
         self.assertEqual(with_colon, with_space)
 
+    def test_blink_off_clears_only_the_colon_columns(self):
+        frame = np.full((32, PANEL_WIDTH, 3), 255, dtype=np.uint8)
+        colon_px = set()
+        for ch, cols in self.placed("12:34"):
+            if ch == ":":
+                for c in cols:
+                    colon_px.update(range(c * CLOCK_SCALE, (c + 1) * CLOCK_SCALE))
+        off = tetris_led.blink_colon(frame, CLOCK_XPOS, "12:34", CLOCK_SCALE, on=False)
+        lit = set(np.nonzero(off[:, :, 0].any(axis=0))[0].tolist())
+        self.assertEqual(lit, set(range(PANEL_WIDTH)) - colon_px)
+        self.assertTrue(frame.all(), "input frame must not be modified")
+
+    def test_blink_on_keeps_the_frame(self):
+        frame = np.full((32, PANEL_WIDTH, 3), 7, dtype=np.uint8)
+        on = tetris_led.blink_colon(frame, CLOCK_XPOS, "12:34", CLOCK_SCALE, on=True)
+        self.assertTrue((on == frame).all())
+
+    def test_colon_is_on_during_the_first_half_of_each_second(self):
+        self.assertTrue(tetris_led.colon_visible(100.2))
+        self.assertFalse(tetris_led.colon_visible(100.7))
+
     def test_string_uses_the_layout(self):
         s = tetris_led.TetrisString(CLOCK_XPOS, -4, "12:34")
         self.assertEqual([c.xpos for c in s.string],

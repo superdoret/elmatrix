@@ -1201,6 +1201,31 @@ def layout(xpos, text):
     return placed
 
 
+def colon_visible(now):
+    """The clock colon blinks once per second: lit during the first half."""
+    return (now % 1.0) < 0.5
+
+
+def _colon_block_columns():
+    """Block columns (relative to the char origin) of the ':' glyph.
+
+    The glyph (a58) is made only of 2x2 squares (shape 0), so each piece covers x..x+1.
+    """
+    return {x + dx for _shape, _color, x, _y, _rot in get_tetris_char(':') for dx in (0, 1)}
+
+
+def blink_colon(frame, xpos, text, px_scale, on):
+    """Return `frame` (H x W x 3) with the ':' of `text` cleared when `on` is False."""
+    if on:
+        return frame
+    out = frame.copy()
+    for ch, x in layout(xpos, text):
+        if ch == ':':
+            for c in _colon_block_columns():
+                out[:, (x + c) * px_scale:(x + c + 1) * px_scale] = 0
+    return out
+
+
 class TetrisString():
     def __init__(self, xpos, ypos, str):
         self.xpos = xpos
