@@ -62,6 +62,7 @@ def widget_view(w):
     d = w.to_dict()
     d["enabled"] = settings.is_enabled(w.id)
     d["config"] = settings.widget_cfg(w.id)
+    d["missing"] = [f.label for f in w.settings if f.required and d["config"].get(f.key) in ("", [], None)]
     return d
 
 

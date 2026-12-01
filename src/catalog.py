@@ -29,6 +29,10 @@ class Field:
     options: Tuple[dict, ...] = ()
     # places only: "tz" or "geo" (see PLACE_SOURCES)
     source: str = ""
+    # example shown inside an empty input (text/list fields)
+    placeholder: str = ""
+    # the widget cannot work while this field is empty; the panel flags it on the card
+    required: bool = False
 
     def to_dict(self):
         d = asdict(self)
@@ -199,11 +203,14 @@ WIDGETS: Tuple[Widget, ...] = (
                Field("show_clock", "Mostrar hora", "bool", True),
                _duration(20),
            )),
-    Widget("news", "Noticias", "Titulares de Google Noticias por tema (necesita el servidor NAS).",
+    Widget("news", "Noticias", "Titulares de Google Noticias por tema. Necesita la URL del NAS: "
+           "pulsa Configurar.",
            "Información", module="widgets.news", uses_network=True, default_enabled=False,
            settings=(
-               Field("nas_url", "Servidor NAS", "text", "",
-                     "URL del NAS con el proxy de noticias, por ejemplo http://192.168.1.10:8080."),
+               Field("nas_url", "URL del NAS", "text", "",
+                     "Dirección del NAS con el proxy de noticias (la misma que usa la app de la TV en "
+                     "Ajustes → Servidor NAS). Sin ella no se muestran noticias.",
+                     placeholder="http://<IP-del-NAS>:8099", required=True),
                Field("topics", "Temas", "list",
                      ["España||ES", "Castellón|Castellón|ES", 'Sant Jordi|"Sant Jordi" Castellón|ES',
                       "Argentina||AR", "Rosario|Rosario Santa Fe|AR"],

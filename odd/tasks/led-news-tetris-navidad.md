@@ -44,7 +44,7 @@ not just scaled.
   city selector (type → suggestions → chosen list), not free text. Clima picks cities/weather points (lat/lon).
 - [x] T8 Cuenta regresiva shows only the first event; must show all of the list.
 - [x] T9 Clima vs Pronóstico are confusing: make the difference explicit (names/descriptions) and share the same city picker.
-- [ ] T10 Noticias says "configure the NAS URL" but the user can't find `nas_url` in the web panel.
+- [x] T10 Noticias says "configure the NAS URL" but the user can't find `nas_url` in the web panel.
 
 ## Acceptance
 - Unit tests green; smoke test renders pixels for each new widget in the simulator.
@@ -135,5 +135,20 @@ not just scaled.
   other; README updated. Widget ids unchanged (settings kept). No widget deleted.
 - RED: Ran 191, FAILED (failures=1): `'Clima' != 'Clima actual'`. GREEN: Ran 191 tests, OK.
 
+### T10 Noticias NAS URL (done; route: inline)
+- Root cause: the field existed (first field of the Noticias drawer) but was not discoverable: it is only reachable
+  through "Configurar" on a card that is off by default, it was labelled "Servidor NAS" while the LEDs say
+  "Configura la URL del NAS", and it was an empty box with no placeholder (the help example even used port 8080,
+  while the NAS proxy listens on 8099). Nothing on the card said the widget was missing configuration. (If the Pi
+  panel was not restarted after pulling T1, its catalog would not list Noticias at all: the catalog loads at start.)
+- Fix: `Field.placeholder` and `Field.required` in the catalog; nas_url is now "URL del NAS", required,
+  placeholder `http://<IP-del-NAS>:8099`, help points to the TV setting. `/api/catalog` and `PUT /api/widgets/<id>`
+  return `missing` (labels of empty required fields); the card shows a clickable "Falta configurar: URL del NAS"
+  badge that opens the drawer, the field head shows "Obligatorio"; the badge disappears after saving.
+- RED: Ran 193, FAILED (failures=1, errors=1): `'Servidor NAS' != 'URL del NAS'`, `KeyError: 'missing'`.
+- GREEN: Ran 193 tests, OK. Playwright on the headless panel: badge visible -> click opens the drawer with the
+  placeholder -> fill + Guardar -> badge hidden.
+
 ## Next step
-T4 (waiting for Pi diagnostics).
+T4 (waiting for Pi diagnostics). On the Pi: pull, restart the service (catalog and settings schema changed),
+re-check cities in Clima actual / Pronóstico / Reloj mundial, and set the Noticias URL del NAS.

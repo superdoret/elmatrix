@@ -113,7 +113,7 @@ Invoke-RestMethod -Method Post -Uri http://localhost:8080/api/notify -Credential
 | Pronóstico de varios días | Máximas y mínimas de los próximos 2 o 3 días (Open-Meteo), una ciudad por página | ciudades (buscador), días, duración | Sí |
 | Notificaciones | Mensajes enviados por API/panel; no entra en la rotación | color, segundos y cola máxima por defecto | No |
 | Pixel art | Escena día/noche o Snake solo | estilo, mostrar hora, duración | No |
-| Noticias | Titulares de Google Noticias por tema, en marquesina; desactivado por defecto | servidor NAS, temas `Etiqueta\|búsqueda\|país` (ES o AR), titulares por tema, duración | Sí (vía el NAS) |
+| Noticias | Titulares de Google Noticias por tema, en marquesina; desactivado por defecto | URL del NAS (obligatoria, p. ej. `http://<IP-del-NAS>:8099`), temas `Etiqueta\|búsqueda\|país` (ES o AR), titulares por tema, duración | Sí (vía el NAS) |
 | Navidad | Escenas navideñas animadas (árbol, muñeco de nieve, pueblo nevado, trineo de Papá Noel) con fundido entre ellas | segundos por escena, duración | No |
 
 Sin internet, los widgets que lo usan muestran "Sin conexion" (o datos en caché) y el resto sigue funcionando.
@@ -128,7 +128,9 @@ Ninguno necesita claves de API.
 
 **Noticias** lee el RSS de Google Noticias a través del proxy `/news/rss` del NAS (el mismo que usa la app de
 la TV, ver `webos/nas/nginx.conf`); cada feed se pide como mucho cada 15 minutos. Si el NAS no responde muestra
-"Sin conexion", y si no hay URL configurada pide configurarla. Cada visita sigue con el titular siguiente.
+"Sin conexion", y si no hay URL configurada pide configurarla: en el panel web, la tarjeta de Noticias muestra
+"Falta configurar: URL del NAS" (pulsa la etiqueta o **Configurar** y rellena **URL del NAS**, la misma dirección que
+usa la TV en Ajustes → Servidor NAS). Cada visita sigue con el titular siguiente.
 
 Los ajustes se guardan en `src/data/settings.json` (ignorado por git; carpeta configurable con `ELMATRIX_DATA_DIR`).
 

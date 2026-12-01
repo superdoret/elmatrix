@@ -99,6 +99,15 @@ class ReadApiTest(ServerBase):
         self.assertEqual(body["global"]["pause_seconds"], 2)
         self.assertTrue(body["global_fields"])
 
+    def test_catalog_lists_missing_required_settings(self):
+        news = next(w for w in self.call("GET", "/api/catalog")[1]["widgets"] if w["id"] == "news")
+        self.assertEqual(news["missing"], ["URL del NAS"])
+        settings.set_widget_cfg("news", {"nas_url": "http://192.168.1.10:8099"})
+        news = next(w for w in self.call("GET", "/api/catalog")[1]["widgets"] if w["id"] == "news")
+        self.assertEqual(news["missing"], [])
+        word = next(w for w in self.call("GET", "/api/catalog")[1]["widgets"] if w["id"] == "word")
+        self.assertEqual(word["missing"], [])
+
     def test_state(self):
         status, body = self.call("GET", "/api/state")
         self.assertEqual(status, 200)

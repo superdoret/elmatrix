@@ -211,6 +211,8 @@ section{margin-bottom:var(--s7)}
 .pillx .ic{width:14px;height:14px}
 .pillx.ok{color:var(--ok);border-color:color-mix(in srgb,var(--ok) 55%,transparent)}
 .pillx.warn{color:var(--warn);border-color:color-mix(in srgb,var(--warn) 55%,transparent)}
+button.pillx{cursor:pointer;font-family:inherit}
+.pillx[hidden]{display:none}
 .pillx.bad{color:var(--bad);border-color:color-mix(in srgb,var(--bad) 55%,transparent)}
 .pillx .t{color:var(--text)}
 .catdot{width:8px;height:8px;border-radius:50%;background:var(--c,var(--cat-default));flex:none}
@@ -1219,6 +1221,7 @@ footer.foot{border-top:1px solid var(--line);color:var(--muted);font-size:var(--
     var head = function (labelFor) {
       var kids = [el("label", { "class": "lbl", "for": labelFor, text: opts.slider || type === "number" ? plainLabel(f) : f.label })];
       if (f.key === "brightness") { kids.push(el("span", { "class": "badge-real", text: "Solo panel real" })); }
+      if (f.required) { kids.push(el("span", { "class": "badge-real", text: "Obligatorio" })); }
       return el("div", { "class": "field-head" }, kids);
     };
 
@@ -1410,7 +1413,7 @@ footer.foot{border-top:1px solid var(--line);color:var(--muted);font-size:var(--
         listEmpty.hidden = rowEls.length > 0;
       };
       var addRow = function (val, focus, after) {
-        var inp = el("input", { type: "text", "class": "input", autocomplete: "off", spellcheck: "false", placeholder: PLACEHOLDERS[f.key] || "" });
+        var inp = el("input", { type: "text", "class": "input", autocomplete: "off", spellcheck: "false", placeholder: f.placeholder || PLACEHOLDERS[f.key] || "" });
         inp.value = val || "";
         var up = el("button", { type: "button", "class": "iconbtn", "aria-label": "Subir elemento" }, [icon("up")]);
         var down = el("button", { type: "button", "class": "iconbtn", "aria-label": "Bajar elemento" }, [icon("down")]);
@@ -1481,7 +1484,7 @@ footer.foot{border-top:1px solid var(--line);color:var(--muted);font-size:var(--
       ctl.focus = function () { hex.focus(); };
       ctl.validate = function () { return HEX.test(hex.value.trim()) ? "" : "Usa el formato #rrggbb, por ejemplo #ffb224."; };
     } else {
-      var tx = el("input", { type: "text", id: id, "class": "input", autocomplete: "off", "aria-describedby": describedBy });
+      var tx = el("input", { type: "text", id: id, "class": "input", autocomplete: "off", spellcheck: "false", placeholder: f.placeholder || "", "aria-describedby": describedBy });
       tx.value = value === null || value === undefined ? "" : value;
       tx.addEventListener("input", changed);
       invalidTarget = tx;
@@ -1585,6 +1588,8 @@ footer.foot{border-top:1px solid var(--line);color:var(--muted);font-size:var(--
         var w = findWidget(nw.id);
         if (!w) { return; }
         w.config = nw.config;
+        w.missing = nw.missing;
+        paintMissing(w);
         if (w.enabled !== nw.enabled) { setCardEnabled(w, nw.enabled); }
       });
       applyFilters();
@@ -1679,6 +1684,22 @@ footer.foot{border-top:1px solid var(--line);color:var(--muted);font-size:var(--
     });
   }
 
+  // "Falta configurar" pill: required settings still empty (server sends their labels in w.missing).
+  function missingBadge(w) {
+    var b = el("button", { type: "button", "class": "pillx warn missing-badge" }, [icon("alert"), el("span", { "class": "t" })]);
+    b.addEventListener("click", function () { openConfig(w.id); });
+    w._missingEl = b;
+    paintMissing(w);
+    return b;
+  }
+  function paintMissing(w) {
+    var b = w._missingEl, miss = w.missing || [];
+    if (!b) { return; }
+    b.hidden = !miss.length;
+    b.querySelector(".t").textContent = "Falta configurar: " + miss.join(", ");
+    b.setAttribute("aria-label", "Falta configurar " + miss.join(", ") + " en " + w.name + ". Abrir ajustes");
+  }
+
   function buildCard(w) {
     var cc = catClass(w.category);
     var card = el("article", { "class": "card " + cc + (w.enabled ? "" : " off"), "data-id": w.id });
@@ -1689,6 +1710,7 @@ footer.foot{border-top:1px solid var(--line);color:var(--muted);font-size:var(--
       el("span", { "class": "pillx" }, [el("span", { "class": "catdot" }), el("span", { "class": "t", text: w.category })]),
       w.uses_network ? el("span", { "class": "pillx", title: "Necesita conexión a internet" }, [icon("wifi"), el("span", { "class": "t", text: "Usa internet" })]) : null,
       !w.rotation ? el("span", { "class": "pillx" }, [icon("zap"), el("span", { "class": "t", text: "Solo por API" })]) : null,
+      missingBadge(w),
       el("span", { "class": "pillx ok run-badge", hidden: "" }, [el("span", { "class": "eq", "aria-hidden": "true" }, [el("i"), el("i"), el("i")]), el("span", { "class": "t", text: "En pantalla" })])
     ]);
     card.appendChild(el("div", { "class": "card-main" }, [el("h3", { text: w.name }), el("p", { text: w.description }), badges]));
@@ -1937,6 +1959,8 @@ footer.foot{border-top:1px solid var(--line);color:var(--muted);font-size:var(--
       var cfg = m.collect();
       api("PUT", "/api/widgets/" + encodeURIComponent(w.id), { config: cfg }).then(function (r) {
         w.config = r.config;
+        w.missing = r.missing;
+        paintMissing(w);
         m.reset(r.config);
         saveBtn.disabled = true;
         setStatus("ok", "Guardado");

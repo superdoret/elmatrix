@@ -95,6 +95,15 @@ class CatalogTest(unittest.TestCase):
         self.assertIn("Pronóstico", weather.description)  # each points to the other one
         self.assertIn("Clima actual", forecast.description)
 
+    def test_news_nas_url_is_an_obvious_required_field(self):
+        f = catalog.get("news").settings[0]
+        self.assertEqual(f.key, "nas_url")
+        self.assertEqual(f.label, "URL del NAS")  # the same words the panel shows on the LEDs
+        self.assertTrue(f.required)
+        self.assertIn("8099", f.placeholder)
+        d = f.to_dict()
+        self.assertEqual((d["required"], d["placeholder"]), (True, f.placeholder))
+
     def test_to_dict_is_json_serialisable(self):
         import json
         data = json.loads(json.dumps(catalog.to_dict()))
