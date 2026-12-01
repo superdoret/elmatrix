@@ -18,7 +18,13 @@ import time
 
 import catalog
 import paths
+import places
 from catalog import Field
+
+try:
+    from zoneinfo import ZoneInfo
+except ImportError:  # Python < 3.9 is not supported
+    ZoneInfo = None
 
 MAX_TEXT = 200
 MAX_LIST_ITEMS = 50
@@ -103,6 +109,13 @@ def _coerce(f, value):
                     and str(value) == str(opt["value"]):
                 return opt["value"]
         raise err("opción no válida")
+    if t == "places":
+        items = _coerce(_as_list(f), value)
+        for item in items:
+            problem = _place_problem(f.source, item)
+            if problem:
+                raise err("%s (%s)" % (problem, item))
+        return items
     if t == "list":
         if isinstance(value, str):
             value = value.splitlines()
@@ -128,8 +141,42 @@ def _coerce(f, value):
     raise err("tipo de campo desconocido: %s" % t)
 
 
+def _as_list(f):
+    return Field(f.key, f.label, "list", f.default)
+
+
+def _zone_exists(zone):
+    if ZoneInfo is None:
+        return True  # cannot check; the world clock shows "ERR" for bad zones
+    try:
+        ZoneInfo(zone)
+        return True
+    except Exception:  # unknown zone, bad key, missing tz database...
+        return False
+
+
+def _place_problem(source, item):
+    """Why a picker item is invalid ('' when it is fine)."""
+    if source == "geo":
+        return "" if places.parse_geo_item(item) is not None else "lugar no válido"
+    if source == "tz":
+        zone = item.split("|", 1)[1].strip() if "|" in item else item
+        return "" if zone and _zone_exists(zone) else "zona horaria desconocida"
+    return "origen de lugares desconocido"
+
+
 def coerce(f, value, strict=True):
-    """Validate/convert one value. strict=False falls back to the default."""
+    """Validate/convert one value. strict=False falls back to the default.
+
+    Stored "places" lists (strict=False) keep their valid items instead of
+    losing the whole list to one bad entry.
+    """
+    if f.type == "places" and not strict:
+        try:
+            items = _coerce(_as_list(f), value)
+        except SettingsError:
+            return _default(f)
+        return [item for item in items if not _place_problem(f.source, item)]
     try:
         return _coerce(f, value)
     except SettingsError:

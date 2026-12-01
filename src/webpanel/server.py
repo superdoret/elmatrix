@@ -8,6 +8,7 @@
     GET  /api/catalog            widgets + schema + current config + enabled
     GET  /api/state              scheduler state + panel size
     GET  /api/frame              current simulator frame (base64 RGB)
+    GET  /api/places?source=tz|geo&q=...   city picker suggestions
     PUT  /api/widgets/<id>       {enabled?, config?}
     PUT  /api/settings           global settings
     POST /api/run/<id>           run a widget now
@@ -29,14 +30,17 @@ import re
 import socket
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
 
 import catalog
+import net
+import places
 import settings
 from webpanel import auth as authmod
 
 MAX_BODY = 64 * 1024
 MAX_MESSAGE = 200
+PLACE_QUERY_MIN, PLACE_QUERY_MAX = 2, 80
 INDEX_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "index.html")
 LOGIN_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "login.html")
 # The pages are single files with inline script/style and no external origins.
@@ -171,6 +175,23 @@ class PanelServer(object):
             raise ApiError(429, "La cola de notificaciones está llena")
         return {"ok": True, "queued": self.scheduler.state()["queue"]["notifications"]}
 
+    def search_places(self, query):
+        """City picker suggestions. `query` is the parsed query string."""
+        source = (query.get("source") or [""])[0]
+        text = (query.get("q") or [""])[0].strip()
+        if source not in catalog.PLACE_SOURCES:
+            raise ApiError(400, "Origen de lugares no válido")
+        if not PLACE_QUERY_MIN <= len(text) <= PLACE_QUERY_MAX:
+            raise ApiError(400, "Escribe entre %d y %d caracteres"
+                           % (PLACE_QUERY_MIN, PLACE_QUERY_MAX))
+        if source == "tz":
+            return {"results": places.search_cities(text)}
+        try:
+            return {"results": places.geo_search(text)}
+        except net.NetError as ex:
+            print("webpanel: place search failed: %s" % ex)
+            raise ApiError(502, "No se pudo buscar la ciudad (¿sin conexión a internet?)")
+
     def simple(self, action):
         getattr(self.scheduler, action)()
         return {"ok": True, "state": self.state_view()}
@@ -186,11 +207,12 @@ class _Server6(_Server):
 
 
 _ID = r"([A-Za-z0-9_\-]+)"
-# (method, regex, handler(panel, match, body), takes_body)
+# (method, regex, handler(panel, match, body)); for GET, body is the parsed query string.
 ROUTES = (
     ("GET", r"/api/catalog", lambda p, m, b: p.catalog_view()),
     ("GET", r"/api/state", lambda p, m, b: p.state_view()),
     ("GET", r"/api/frame", lambda p, m, b: p.frame_view()),
+    ("GET", r"/api/places", lambda p, m, b: p.search_places(b)),
     ("PUT", r"/api/widgets/" + _ID, lambda p, m, b: p.put_widget(m.group(1), b)),
     ("PUT", r"/api/settings", lambda p, m, b: p.put_settings(b)),
     ("POST", r"/api/run/" + _ID, lambda p, m, b: p.run_widget(m.group(1))),
@@ -414,9 +436,10 @@ class _Handler(BaseHTTPRequestHandler):
                 if other_method:
                     raise ApiError(405, "Método no permitido")
                 raise ApiError(404, "No encontrado")
-            body = None
             if method in ("PUT", "POST"):
                 body = self._read_body()
+            else:
+                body = parse_qs(urlsplit(self.path).query)
             fn, m = matched
             self._send(200, fn(self.server.panel, m, body))
         except ApiError as ex:

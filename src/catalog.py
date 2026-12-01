@@ -3,12 +3,16 @@
 Pure data (no imports from the rest of the app) so that settings, scheduler,
 runner and the web panel can all depend on it. User-facing texts are Spanish.
 
-Field types: text, number, bool, select, list, color.
+Field types: text, number, bool, select, list, color, places.
+A "places" field is a list picked with the web panel city picker; `source` says
+where suggestions come from ("tz": offline cities with a time zone, stored as
+"Label|Zone"; "geo": geocoding, stored as "Label|lat|lon"). See places.py.
 """
 from dataclasses import dataclass, asdict
 from typing import Any, Optional, Tuple
 
-FIELD_TYPES = ("text", "number", "bool", "select", "list", "color")
+FIELD_TYPES = ("text", "number", "bool", "select", "list", "color", "places")
+PLACE_SOURCES = ("tz", "geo")
 
 
 @dataclass(frozen=True)
@@ -23,6 +27,8 @@ class Field:
     step: Optional[float] = None
     # select only: [{"value": ..., "label": "..."}]
     options: Tuple[dict, ...] = ()
+    # places only: "tz" or "geo" (see PLACE_SOURCES)
+    source: str = ""
 
     def to_dict(self):
         d = asdict(self)
@@ -82,11 +88,15 @@ WIDGETS: Tuple[Widget, ...] = (
            "Texto", script="text.py"),
     Widget("clock", "Reloj", "Palabra aleatoria con la hora.",
            "Reloj", script="text.py", args=("--show-clock=True",)),
+    # The key stays "city" for weather/forecast: values saved when it was a single
+    # free-text name load as a one-item list through the list coercion.
     Widget("weather", "Clima", "Temperatura actual de una ciudad.",
-           "Información", script="weather.py", uses_network=True,
+           "Información", module="widgets.weather", uses_network=True,
            settings=(
-               Field("city", "Ciudad", "text", "",
-                     "Déjala vacía para elegir una ciudad al azar."),
+               Field("city", "Ciudades", "places", [],
+                     "Busca y elige ciudades; se muestran una tras otra. "
+                     "Sin ciudades, se elige una al azar.", source="geo"),
+               _duration(10),
            )),
     Widget("commands", "Comandos", "Comandos de terminal parpadeando.",
            "Texto", script="commands.py"),
@@ -140,11 +150,12 @@ WIDGETS: Tuple[Widget, ...] = (
     Widget("worldclock", "Reloj mundial", "Hora actual en varias ciudades.",
            "Reloj", module="widgets.worldclock",
            settings=(
-               Field("zones", "Zonas horarias", "list",
+               Field("zones", "Ciudades", "places",
                      ["Barcelona|Europe/Madrid",
                       "Rosario|America/Argentina/Cordoba",
                       "Tokyo|Asia/Tokyo"],
-                     "Una por línea con el formato Etiqueta|Zona."),
+                     "Busca una ciudad y elígela de la lista; se usa su zona horaria.",
+                     source="tz"),
                Field("format24h", "Formato 24 horas", "bool", True),
                _duration(10),
            )),
@@ -159,7 +170,8 @@ WIDGETS: Tuple[Widget, ...] = (
     Widget("forecast", "Pronóstico", "Pronóstico de los próximos días.",
            "Información", module="widgets.forecast", uses_network=True,
            settings=(
-               Field("city", "Ciudad", "text", "Barcelona"),
+               Field("city", "Ciudades", "places", ["Barcelona|41.3888|2.1590"],
+                     "Busca y elige ciudades; se muestran una tras otra.", source="geo"),
                Field("days", "Días", "select", 3, "Cantidad de días a mostrar.",
                      options=_opts((2, "2 días"), (3, "3 días"))),
                _duration(12),

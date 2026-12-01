@@ -15,7 +15,7 @@ src/
 ├── catalog.py       # catálogo de widgets y esquema de sus ajustes
 ├── settings.py      # ajustes guardados en data/settings.json
 ├── widget_base.py   # base de los widgets nuevos        net.py   # HTTP con caché y modo offline
-├── text.py  weather.py  commands.py  images.py  tetris.py  positive-phrases.py   # widgets originales
+├── text.py  commands.py  images.py  tetris.py  positive-phrases.py   # widgets originales
 ├── widgets/         # widgets nuevos (rates, sysinfo, sports, worldclock, countdown, forecast, notify, pixelart, news)
 ├── webpanel/        # server.py (API, solo stdlib) e index.html (panel, sin CDN)
 ├── tests/           # tests unitarios y smoke
@@ -101,22 +101,29 @@ Invoke-RestMethod -Method Post -Uri http://localhost:8080/api/notify -Credential
 | Frases positivas | Frases con efectos de color | - | No |
 | Palabra | Palabra aleatoria deslizándose | - | No |
 | Reloj | Palabra aleatoria con la hora | - | No |
-| Clima | Temperatura actual de una ciudad | ciudad (vacía = al azar) | Sí |
+| Clima | Temperatura actual de una ciudad | ciudades (buscador; vacía = al azar), duración | Sí |
 | Comandos | Comandos de terminal parpadeando | - | No |
 | Imágenes | GIF animado al azar | duración | No |
 | Tetris | Reloj con la hora (HH:MM) formada por piezas de Tetris que caen | - | No |
 | Cotizaciones | Cripto (CoinGecko) y dólar ARS (dolarapi.com) | monedas, referencia USD/EUR, dólar y tipo, duración | Sí |
 | Sistema | CPU, temperatura, RAM, disco y ping | qué mostrar, host de ping, duración | No (el ping es opcional) |
 | Deportes | Último resultado y próximo partido (TheSportsDB) | equipo, clave de API, duración | Sí |
-| Reloj mundial | Hora en varias ciudades | zonas `Etiqueta\|Zona`, 24 h, duración | No |
+| Reloj mundial | Hora en varias ciudades | ciudades (buscador sin internet), 24 h, duración | No |
 | Cuenta regresiva | Días hasta tus fechas | eventos `Nombre\|AAAA-MM-DD`, mostrar pasados, duración | No |
-| Pronóstico | Próximos 2 o 3 días (Open-Meteo) | ciudad, días, duración | Sí |
+| Pronóstico | Próximos 2 o 3 días (Open-Meteo) | ciudades (buscador), días, duración | Sí |
 | Notificaciones | Mensajes enviados por API/panel; no entra en la rotación | color, segundos y cola máxima por defecto | No |
 | Pixel art | Escena día/noche o Snake solo | estilo, mostrar hora, duración | No |
 | Noticias | Titulares de Google Noticias por tema, en marquesina; desactivado por defecto | servidor NAS, temas `Etiqueta\|búsqueda\|país` (ES o AR), titulares por tema, duración | Sí (vía el NAS) |
 | Navidad | Escenas navideñas animadas (árbol, muñeco de nieve, pueblo nevado, trineo de Papá Noel) con fundido entre ellas | segundos por escena, duración | No |
 
 Sin internet, los widgets que lo usan muestran "Sin conexion" (o datos en caché) y el resto sigue funcionando.
+
+**Elegir ciudades**: Clima, Pronóstico y Reloj mundial usan un buscador en el panel web: escribe el nombre, elige
+una sugerencia y se añade a la lista (puedes reordenarla o quitar ciudades). El Reloj mundial busca en una lista
+de ciudades incluida en la app (no necesita internet) y guarda su zona horaria; Clima y Pronóstico buscan con
+Open-Meteo y guardan las coordenadas. Las ciudades escritas a mano antes de existir el buscador siguen funcionando
+(se buscan por nombre). Con varias ciudades, cada una tiene su página; si no caben en la duración, la visita se
+alarga para mostrarlas todas.
 Ninguno necesita claves de API.
 
 **Noticias** lee el RSS de Google Noticias a través del proxy `/news/rss` del NAS (el mismo que usa la app de
@@ -129,7 +136,7 @@ Los ajustes se guardan en `src/data/settings.json` (ignorado por git; carpeta co
 
 ## Instalación
 
-> Dependencias (`requirements.txt`): `python-weather`, `pillow`, `numpy`, `psutil`, `tzdata` (más `cython`/`setuptools` para compilar en la Raspberry).
+> Dependencias (`requirements.txt`): `pillow`, `numpy`, `psutil`, `tzdata` (más `cython`/`setuptools` para compilar en la Raspberry).
 
 ### Ubuntu (simulador)
 
@@ -237,7 +244,7 @@ Los argumentos desconocidos se pasan a cada widget. El brillo se ajusta en el pa
 | Síntoma | Causa / solución |
 |---|---|
 | `No module named 'rgbmatrix.core'` | Falta `make build` (solo en Raspberry); en PC usá `simulator/run.py`. |
-| `No module named 'PIL'` / `python_weather` / `numpy` / `psutil` / `zoneinfo` | Faltan dependencias: `make deps` (o el `pip install` de tu sistema). |
+| `No module named 'PIL'` / `numpy` / `psutil` / `zoneinfo` | Faltan dependencias: `make deps` (o el `pip install` de tu sistema). |
 | `No module named 'tkinter'` | Ubuntu: `sudo apt install python3-tk`; macOS: `brew install python-tk`. |
 | No abre el panel web | Puerto ocupado: usá `--web-port`. |
 | `401` al guardar | La sesión caducó o se reinició la app: volvé a ingresar en `/login`. |

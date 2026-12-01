@@ -16,9 +16,10 @@ sys.path.insert(0, os.path.join(SRC, "simulator"))
 
 import net
 import paths
+import places
 import widget_base
 from widgets import (countdown, forecast, navidad, news, notify, pixelart, rates, sports, sysinfo,
-                     worldclock)
+                     weather, worldclock)
 
 
 class FakeResponse(object):
@@ -116,6 +117,14 @@ class WidgetBaseTests(unittest.TestCase):
         self.assertEqual(widget_base.ascii_fold("Año nuevo Málaga"), "Ano nuevo Malaga")
         self.assertEqual(widget_base.ascii_fold("a\tb\nc"), "a b c")
         self.assertEqual(widget_base.ascii_fold("東京"), "??")
+
+    def test_page_plan_shows_every_page(self):
+        # enough time: the duration is split evenly
+        self.assertEqual(widget_base.page_plan(2, 10, 3), (5.0, 10.0))
+        # too many pages for the duration: each gets the minimum and the visit grows
+        self.assertEqual(widget_base.page_plan(5, 8, 3), (3.0, 15.0))
+        self.assertEqual(widget_base.page_plan(1, 0.5, 3), (3.0, 3.0))
+        self.assertEqual(widget_base.page_plan(0, 10, 3), (10.0, 10.0))
 
     def test_parse_color(self):
         self.assertEqual(widget_base.parse_color("#ff8000"), (255, 128, 0))
@@ -272,6 +281,28 @@ class CountdownTests(unittest.TestCase):
         self.assertEqual(countdown.describe(-3)[:2], ("3", "dias atras"))
 
 
+class WeatherTests(unittest.TestCase):
+    def test_parse_current(self):
+        data = {"current": {"temperature_2m": 21.6, "weather_code": 3}}
+        self.assertEqual(weather.parse_current(data), {"temp": 21.6, "code": 3})
+        self.assertEqual(weather.parse_current({"current": {"weather_code": 3}}),
+                         {"temp": None, "code": 3})
+        self.assertIsNone(weather.parse_current({}))
+        self.assertIsNone(weather.parse_current("x"))
+
+    def test_current_url_uses_coordinates(self):
+        url = weather.current_url(39.9863, -0.0513)
+        self.assertIn("latitude=39.9863", url)
+        self.assertIn("longitude=-0.0513", url)
+        self.assertIn("current=temperature_2m,weather_code", url)
+
+    def test_items_to_show_falls_back_to_a_random_city(self):
+        self.assertEqual(weather.items_to_show(["A|1|2", "B"]), ["A|1|2", "B"])
+        picked = weather.items_to_show([])
+        self.assertEqual(len(picked), 1)
+        self.assertIsNotNone(places.parse_geo_item(picked[0])[1])
+
+
 class ForecastTests(unittest.TestCase):
     def test_every_mapped_icon_exists(self):
         for code in list(forecast.WMO_ICONS) + [None, "x", 1234]:
@@ -282,12 +313,6 @@ class ForecastTests(unittest.TestCase):
         self.assertEqual(forecast.icon_for_code(1234), "NONE")
         self.assertEqual(forecast.icon_for_code(None), "NONE")
         self.assertEqual(forecast.icon_for_code(0), "SUNNY")
-
-    def test_parse_geocode(self):
-        data = {"results": [{"name": "Barcelona", "latitude": 41.38, "longitude": 2.17}]}
-        self.assertEqual(forecast.parse_geocode(data), ("Barcelona", 41.38, 2.17))
-        self.assertIsNone(forecast.parse_geocode({"generationtime_ms": 1}))  # no "results" key
-        self.assertIsNone(forecast.parse_geocode({"results": [{"name": "x"}]}))
 
     def test_parse_daily(self):
         data = {"daily": {"time": ["a", "b", "c"], "weather_code": [0, 61, None],

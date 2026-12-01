@@ -338,6 +338,19 @@ input[type=range]:focus-visible{outline:3px solid var(--focus);outline-offset:0;
 .listempty{color:var(--muted);font-size:var(--t-sm);padding:var(--s3);border:1px dashed var(--line2);border-radius:var(--r2);text-align:center}
 .listed .btn,.field>.btn,.field>.seg{justify-self:start}
 @media (max-width:420px){.lrow{grid-template-columns:minmax(0,1fr) auto auto auto;gap:4px}.lrow .iconbtn{width:36px}}
+.picker{position:relative;display:grid;gap:var(--s2)}
+.picked{display:grid;gap:6px;margin:0;padding:0;list-style:none}
+.picked li{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;gap:6px;align-items:center;padding:6px 6px 6px var(--s3);background:var(--surface2);border:1px solid var(--line);border-radius:var(--r2)}
+.picked .pname{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.picked .pmeta{display:block;color:var(--muted);font-size:var(--t-sm);font-weight:400;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.picked .iconbtn{width:40px;height:40px;background:var(--surface)}
+.picked .iconbtn:disabled{opacity:.35;cursor:not-allowed}
+.suggest{position:absolute;left:0;right:0;top:100%;z-index:5;margin:4px 0 0;padding:4px;list-style:none;background:var(--surface);border:1px solid var(--line2);border-radius:var(--r2);box-shadow:0 10px 30px rgba(0,0,0,.35);max-height:260px;overflow:auto}
+.suggest li{padding:8px var(--s3);border-radius:var(--r1);cursor:pointer}
+.suggest li[aria-selected=true],.suggest li:hover{background:var(--accent-soft)}
+.suggest li.note{cursor:default;color:var(--muted);background:none}
+.suggest .pmeta{display:block;color:var(--muted);font-size:var(--t-sm)}
+.searchbox{position:relative}
 
 .statusline{display:inline-flex;align-items:center;gap:var(--s2);font-size:var(--t-sm);min-height:24px;color:var(--muted)}
 .statusline.dirty{color:var(--warn)}.statusline.ok{color:var(--ok)}.statusline.bad{color:var(--bad)}
@@ -1174,7 +1187,7 @@ footer.foot{border-top:1px solid var(--line);color:var(--muted);font-size:var(--
     return m[1] === "segundos" ? "s" : m[1];
   }
   function plainLabel(f) { return (f.label || f.key).replace(/\s*\([^)]*\)\s*$/, ""); }
-  var PLACEHOLDERS = { assets: "bitcoin", zones: "Etiqueta|Zona (Europe/Madrid)", events: "Nombre|AAAA-MM-DD" };
+  var PLACEHOLDERS = { assets: "bitcoin", events: "Nombre|AAAA-MM-DD" };
 
   function stepDecimals(step) {
     var s = String(step), i = s.indexOf(".");
@@ -1302,6 +1315,87 @@ footer.foot{border-top:1px solid var(--line);color:var(--muted);font-size:var(--
         ctl.set = function (v) { sel.value = String(v); };
         ctl.focus = function () { sel.focus(); };
       }
+    } else if (type === "places") {
+      // City picker: type -> suggestions from /api/places -> click to add -> chosen list.
+      // Values are opaque strings ("Label|Zone" or "Label|lat|lon"); the first part is the name.
+      var chosen = [];
+      var listEl = el("ul", { "class": "picked", id: id, "aria-labelledby": id + "-l", "aria-describedby": describedBy });
+      var noneEl = el("p", { "class": "listempty", text: f.source === "geo" ? "Sin ciudades elegidas." : "Sin ciudades. Busca y añade la primera." });
+      var sid = id + "-s";
+      var search = el("input", { type: "search", "class": "input", autocomplete: "off", spellcheck: "false", role: "combobox",
+        "aria-autocomplete": "list", "aria-expanded": "false", "aria-controls": sid, "aria-label": "Buscar ciudad para " + plainLabel(f),
+        placeholder: "Escribe una ciudad, por ejemplo Castellón" });
+      var sugEl = el("ul", { "class": "suggest", id: sid, role: "listbox", hidden: "" });
+      var results = [], active = -1, timer = null, seq = 0;
+      var describe = function (v) {
+        var parts = String(v).split("|");
+        if (f.source === "tz") { return { name: parts[0], meta: parts.length > 1 ? parts[1].replace(/_/g, " ") : "" }; }
+        if (parts.length === 3) { return { name: parts[0], meta: Number(parts[1]).toFixed(2) + ", " + Number(parts[2]).toFixed(2) }; }
+        return { name: parts[0], meta: "Se buscará por nombre" };
+      };
+      var paintChosen = function () {
+        clear(listEl);
+        chosen.forEach(function (v, i) {
+          var d = describe(v);
+          var up = el("button", { type: "button", "class": "iconbtn", "aria-label": "Subir " + d.name }, [icon("up")]);
+          var down = el("button", { type: "button", "class": "iconbtn", "aria-label": "Bajar " + d.name }, [icon("down")]);
+          var rm = el("button", { type: "button", "class": "iconbtn", "aria-label": "Quitar " + d.name }, [icon("x")]);
+          up.disabled = i === 0;
+          down.disabled = i === chosen.length - 1;
+          var move = function (to) { chosen.splice(to, 0, chosen.splice(i, 1)[0]); paintChosen(); changed(); };
+          up.addEventListener("click", function () { move(i - 1); });
+          down.addEventListener("click", function () { move(i + 1); });
+          rm.addEventListener("click", function () { chosen.splice(i, 1); paintChosen(); changed(); search.focus(); });
+          listEl.appendChild(el("li", {}, [el("span", { "class": "pname", text: d.name }, [el("span", { "class": "pmeta", text: d.meta })]), up, down, rm]));
+        });
+        noneEl.hidden = chosen.length > 0;
+      };
+      var closeSug = function () { sugEl.hidden = true; search.setAttribute("aria-expanded", "false"); search.removeAttribute("aria-activedescendant"); active = -1; };
+      var note = function (text) { clear(sugEl); sugEl.appendChild(el("li", { "class": "note", text: text })); sugEl.hidden = false; search.setAttribute("aria-expanded", "true"); };
+      var pick = function (r) {
+        if (chosen.indexOf(r.value) < 0) { chosen.push(r.value); paintChosen(); changed(); }
+        else { toast(r.name + " ya está en la lista", "info"); }
+        search.value = ""; closeSug(); search.focus();
+      };
+      var setActive = function (i) {
+        active = i;
+        Array.prototype.forEach.call(sugEl.children, function (li, j) { li.setAttribute("aria-selected", String(j === i)); });
+        if (i >= 0 && sugEl.children[i]) { search.setAttribute("aria-activedescendant", sugEl.children[i].id); sugEl.children[i].scrollIntoView({ block: "nearest" }); }
+      };
+      var showResults = function (list) {
+        results = list; clear(sugEl); active = -1;
+        if (!list.length) { note("Sin resultados. Prueba con otro nombre."); return; }
+        list.forEach(function (r, i) {
+          var li = el("li", { role: "option", id: sid + "-" + i, "aria-selected": "false" }, [el("span", { text: r.name }), el("span", { "class": "pmeta", text: r.label + (r.tz ? " · " + r.tz.replace(/_/g, " ") : "") })]);
+          li.addEventListener("mousedown", function (e) { e.preventDefault(); pick(r); });
+          sugEl.appendChild(li);
+        });
+        sugEl.hidden = false; search.setAttribute("aria-expanded", "true");
+      };
+      var runSearch = function () {
+        var q = search.value.trim(), mine = ++seq;
+        if (q.length < 2) { closeSug(); return; }
+        note("Buscando…");
+        api("GET", "/api/places?source=" + encodeURIComponent(f.source) + "&q=" + encodeURIComponent(q)).then(function (d) {
+          if (mine === seq) { showResults((d && d.results) || []); }
+        }, function (err) { if (mine === seq) { note(err.message); } });
+      };
+      search.addEventListener("input", function () { clearTimeout(timer); timer = setTimeout(runSearch, f.source === "geo" ? 350 : 120); });
+      search.addEventListener("keydown", function (e) {
+        var open = !sugEl.hidden && results.length;
+        if (e.key === "ArrowDown" && open) { e.preventDefault(); setActive(Math.min(results.length - 1, active + 1)); }
+        else if (e.key === "ArrowUp" && open) { e.preventDefault(); setActive(Math.max(0, active - 1)); }
+        else if (e.key === "Enter") { e.preventDefault(); if (open) { pick(results[Math.max(0, active)]); } }
+        else if (e.key === "Escape" && !sugEl.hidden) { e.preventDefault(); e.stopPropagation(); closeSug(); }
+      });
+      search.addEventListener("blur", function () { setTimeout(closeSug, 150); });
+      invalidTarget = search;
+      ctl.root = el("div", { "class": "field" }, [el("div", { "class": "field-head" }, [el("span", { "class": "lbl", id: id + "-l", text: f.label })]),
+        el("div", { "class": "picker" }, [listEl, noneEl, el("div", { "class": "searchbox" }, [search, sugEl])]), helpEl, errEl]);
+      ctl.get = function () { return chosen.slice(); };
+      ctl.set = function (v) { chosen = (v || []).slice(); paintChosen(); };
+      ctl.focus = function () { search.focus(); };
+      ctl.set(value);
     } else if (type === "list") {
       var rows = el("div", { "class": "listed", id: id, role: "list", "aria-labelledby": id + "-l", "aria-describedby": describedBy });
       var addBtn = el("button", { type: "button", "class": "btn" }, [icon("plus"), el("span", { text: "Añadir" })]);

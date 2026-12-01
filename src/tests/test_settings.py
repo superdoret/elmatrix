@@ -26,7 +26,7 @@ class SettingsTest(DataDirTestCase):
         self.assertEqual(settings.widget_cfg("images")["duration"], 45)
         cfg = settings.set_widget_cfg("forecast", {"days": "2", "city": "  Rosario "})
         self.assertEqual(cfg["days"], 2)
-        self.assertEqual(cfg["city"], "Rosario")
+        self.assertEqual(cfg["city"], ["Rosario"])
         cfg = settings.set_widget_cfg("rates", {"assets": "bitcoin\n\n solana \n", "show_dolar": "false"})
         self.assertEqual(cfg["assets"], ["bitcoin", "solana"])
         self.assertIs(cfg["show_dolar"], False)
@@ -46,6 +46,10 @@ class SettingsTest(DataDirTestCase):
             ("rates", {"assets": 5}),
             ("notifications", {"default_color": "red"}),
             ("word", "not a dict"),
+            ("weather", {"city": ["Madrid|95|0"]}),           # latitude out of range
+            ("forecast", {"city": ["Madrid|abc|1"]}),         # not a number
+            ("worldclock", {"zones": ["Madrid|Europe/Nowhere"]}),  # unknown time zone
+            ("worldclock", {"zones": [5]}),
         ]
         for widget_id, values in bad:
             with self.subTest(widget=widget_id, values=values):
@@ -78,9 +82,29 @@ class SettingsTest(DataDirTestCase):
             stored = json.load(fh)
         self.assertEqual(stored["global"]["pause_seconds"], 7)
         self.assertEqual(stored["widgets"]["word"]["enabled"], False)
-        self.assertEqual(settings.widget_cfg("weather")["city"], "Madrid")
+        self.assertEqual(settings.widget_cfg("weather")["city"], ["Madrid"])
         # no temp files left behind
         self.assertEqual(os.listdir(self.data_dir), ["settings.json"])
+
+    def test_places_values_saved_before_the_city_picker_still_load(self):
+        path = os.path.join(self.data_dir, "settings.json")
+        with open(path, "w", encoding="utf-8") as fh:
+            json.dump({"widgets": {"weather": {"config": {"city": "Rosario"}},
+                                   "forecast": {"config": {"city": ""}}}}, fh)
+        self.assertEqual(settings.widget_cfg("weather")["city"], ["Rosario"])
+        self.assertEqual(settings.widget_cfg("forecast")["city"], [])
+
+    def test_stored_places_drop_only_the_invalid_items(self):
+        path = os.path.join(self.data_dir, "settings.json")
+        with open(path, "w", encoding="utf-8") as fh:
+            json.dump({"widgets": {"worldclock": {"config": {"zones": ["A|Europe/Nowhere", "B|UTC"]}}}}, fh)
+        self.assertEqual(settings.widget_cfg("worldclock")["zones"], ["B|UTC"])
+
+    def test_places_accepts_picker_values(self):
+        cfg = settings.set_widget_cfg("weather", {"city": ["Castellón|39.9863|-0.0513", "Rosario"]})
+        self.assertEqual(cfg["city"], ["Castellón|39.9863|-0.0513", "Rosario"])
+        cfg = settings.set_widget_cfg("worldclock", {"zones": ["Castellón|Europe/Madrid", "UTC"]})
+        self.assertEqual(cfg["zones"], ["Castellón|Europe/Madrid", "UTC"])
 
     def test_external_edit_is_seen(self):
         settings.set_global({"pause_seconds": 3})

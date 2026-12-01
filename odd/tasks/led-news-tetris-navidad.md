@@ -38,6 +38,14 @@ not just scaled.
 - [ ] T4 Constant flicker on the real panel (user report). Waiting for Pi diagnostics (model, snd_bcm2835, isolcpus,
   refresh rate). Known code bug: `--led-scan-mode` is parsed but never applied to `options` in `src/base.py`.
 
+- [x] T5 Widgets could not read settings on the Pi (lib dropped root to `daemon`): `--led-no-drop-privs` in runner (d766b82).
+- [x] T6 Tetris colon blinks once per second (1d170c3).
+- [x] T7 Web panel city picker (user report): Clima can't pick a city. Clima and Reloj mundial need a searchable
+  city selector (type → suggestions → chosen list), not free text. Clima picks cities/weather points (lat/lon).
+- [ ] T8 Cuenta regresiva shows only the first event; must show all of the list.
+- [ ] T9 Clima vs Pronóstico are confusing: make the difference explicit (names/descriptions) and share the same city picker.
+- [ ] T10 Noticias says "configure the NAS URL" but the user can't find `nas_url` in the web panel.
+
 ## Acceptance
 - Unit tests green; smoke test renders pixels for each new widget in the simulator.
 - `news` shows an offline message when the NAS is unreachable.
@@ -79,6 +87,34 @@ not just scaled.
   catalog ids missing `navidad`, `catalog.get("navidad")` is None.
 - GREEN: same command -> Ran 153 tests, OK. Smoke -> 10 widgets, 0 failures (`navidad PASS 2048 n/a 6.0`).
   Visual check of each scene and a 50% cross-fade rendered to PNG; ~2.5 ms per scene frame on the dev machine.
+
+### T7 city picker (done; route: inline single writer, delegated by the parent)
+- Root cause (Clima): there was never a selector. The legacy `src/weather.py` had one free-text "Ciudad" field whose
+  text went verbatim to `python-weather` (wttr.in scraping, an extra dependency not even installed in dev). Typos or
+  ambiguous names failed and every exception was swallowed (`print` + `return`), so the panel stayed blank with no
+  "Sin conexion"/"no encontrada" feedback. With the field empty it picked a random city from `models/cities.py`,
+  whose list had a missing comma ("Vinaros" "Barcelona" -> "VinarosBarcelona", never found). Only one city was
+  possible. Reloj mundial was a raw `Etiqueta|Zona` list (IANA names typed by hand).
+- Fix: new field type `places` (catalog `Field.source`: `tz` | `geo`) rendered by one reusable picker in
+  `index.html` (search box -> suggestions listbox with keyboard nav -> chosen list with reorder/remove).
+  `GET /api/places?source=tz|geo&q=` (session auth like the rest, 2-80 chars, 400 on bad input, 502 offline):
+  `tz` searches a curated offline list of ~250 cities (`src/places.py`, accent-insensitive, Spain/Argentina heavy,
+  includes Castellón, Rosario); `geo` calls Open-Meteo geocoding (6 s timeout, 7-day disk cache via `net`).
+  Stored values: worldclock `Label|Zone` (unchanged format), weather/forecast `Label|lat|lon` (no re-geocoding).
+  Settings validate items (zone must exist, lat/lon in range); on read, invalid stored items are dropped, not the list.
+- Clima rewritten as module `src/widgets/weather.py` (Open-Meteo current conditions, one page per city, icon +
+  temperature, explicit offline/not-found messages, empty = random curated city, new duration field 10 s).
+  Pronóstico shows one page per city. Removed `src/weather.py`, `src/models/cities.py`, `python-weather`.
+- Back-compat: key `city` kept; old text values ("Rosario", "") load as `["Rosario"]` / `[]` via list coercion and
+  plain names are geocoded once (cached). Old worldclock values are already `Label|Zone`.
+- `widget_base.page_plan(count, duration, min_page)`: pages never get cut; the visit grows if needed.
+- RED: `python3 -m unittest discover -s tests` -> Ran 81, FAILED (failures=6, errors=41): no module `places`,
+  `Field` has no `source`, `cannot import name 'weather'`, list vs text.
+- GREEN: same -> Ran 187 tests, OK. Smoke -> 11 widgets, 0 failures (`weather PASS 345 online`).
+- Headless panel (port 18080): unauth `/api/places` -> 401; tz `castellón` -> `Castellón de la Plana|Europe/Madrid`;
+  geo `Rosario` -> `Rosario|-32.9468|-60.6393` first; `q=a` -> 400; PUT weather city list -> saved; PUT zone
+  `X|Mars/Base` -> 400 "zona horaria desconocida"; run weather -> "Clima se mostró bien". Playwright: typed
+  "Castell", picked the first suggestion, saved -> config contains `Castellón de la Plana|39.9857|-0.0493`.
 
 ## Next step
 T4 (waiting for Pi diagnostics).

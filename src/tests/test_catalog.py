@@ -67,6 +67,25 @@ class CatalogTest(unittest.TestCase):
         self.assertEqual(defaults["scene_seconds"], 12)
         self.assertEqual(defaults["duration"], 48)
 
+    def test_places_fields_name_their_source(self):
+        for w in catalog.WIDGETS:
+            for f in w.settings:
+                with self.subTest(widget=w.id, field=f.key):
+                    if f.type == "places":
+                        self.assertIn(f.source, catalog.PLACE_SOURCES)
+                    else:
+                        self.assertEqual(f.source, "")
+
+    def test_city_pickers(self):
+        fields = {(w.id, f.key): f for w in catalog.WIDGETS for f in w.settings}
+        self.assertEqual(fields[("worldclock", "zones")].type, "places")
+        self.assertEqual(fields[("worldclock", "zones")].source, "tz")
+        for wid in ("weather", "forecast"):
+            f = fields[(wid, "city")]
+            self.assertEqual((f.type, f.source), ("places", "geo"), wid)
+        self.assertEqual(catalog.get("weather").module, "widgets.weather")
+        self.assertTrue(catalog.get("weather").uses_network)
+
     def test_to_dict_is_json_serialisable(self):
         import json
         data = json.loads(json.dumps(catalog.to_dict()))

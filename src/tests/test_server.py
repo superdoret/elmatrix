@@ -5,6 +5,8 @@ import unittest
 
 from _env import DataDirTestCase
 
+import net
+import places
 import settings
 from webpanel.server import PanelServer, MAX_BODY
 
@@ -217,6 +219,54 @@ class WriteApiTest(ServerBase):
         settings.set_enabled("notifications", True)
         self.sched.full = True
         self.assertEqual(self.call("POST", "/api/notify", {"message": "x"})[0], 429)
+
+
+class PlacesApiTest(ServerBase):
+    def setUp(self):
+        ServerBase.setUp(self)
+        self.geo_calls = []
+        real = places.geo_search
+
+        def fake_geo_search(query, **kwargs):
+            self.geo_calls.append(query)
+            if query == "offline":
+                raise net.NetError("down")
+            return [{"name": "Castellón de la Plana", "label": "Castellón de la Plana, España",
+                     "value": "Castellón de la Plana|39.9857|-0.0493"}]
+
+        places.geo_search = fake_geo_search
+        self.addCleanup(setattr, places, "geo_search", real)
+
+    def test_requires_authentication(self):
+        status, _ = self.call("GET", "/api/places?source=tz&q=rosario", auth=False)
+        self.assertEqual(status, 401)
+
+    def test_tz_search_uses_the_curated_list(self):
+        status, body = self.call("GET", "/api/places?source=tz&q=castell%C3%B3n")
+        self.assertEqual(status, 200)
+        self.assertEqual(body["results"][0]["value"], "Castellón de la Plana|Europe/Madrid")
+        self.assertEqual(self.geo_calls, [])
+
+    def test_geo_search_goes_through_geocoding(self):
+        status, body = self.call("GET", "/api/places?source=geo&q=Castell%C3%B3n")
+        self.assertEqual(status, 200)
+        self.assertEqual(body["results"][0]["value"], "Castellón de la Plana|39.9857|-0.0493")
+        self.assertEqual(self.geo_calls, ["Castellón"])
+
+    def test_geo_search_offline_is_a_502(self):
+        status, body = self.call("GET", "/api/places?source=geo&q=offline")
+        self.assertEqual(status, 502)
+        self.assertIn("error", body)
+
+    def test_validation(self):
+        for query in ("source=tz", "source=tz&q=a", "source=xx&q=rosario", "q=rosario",
+                      "source=geo&q=" + "x" * 81):
+            with self.subTest(query=query):
+                self.assertEqual(self.call("GET", "/api/places?" + query)[0], 400)
+        self.assertEqual(self.geo_calls, [])
+
+    def test_post_not_allowed(self):
+        self.assertEqual(self.call("POST", "/api/places", {})[0], 405)
 
 
 if __name__ == "__main__":
