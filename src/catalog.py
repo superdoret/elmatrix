@@ -90,7 +90,9 @@ WIDGETS: Tuple[Widget, ...] = (
            "Reloj", script="text.py", args=("--show-clock=True",)),
     # The key stays "city" for weather/forecast: values saved when it was a single
     # free-text name load as a one-item list through the list coercion.
-    Widget("weather", "Clima", "Temperatura actual de una ciudad.",
+    Widget("weather", "Clima actual",
+           "El tiempo de ahora mismo: temperatura y estado del cielo en tus ciudades, una por página. "
+           "Para los próximos días usa Pronóstico.",
            "Información", module="widgets.weather", uses_network=True,
            settings=(
                Field("city", "Ciudades", "places", [],
@@ -168,7 +170,9 @@ WIDGETS: Tuple[Widget, ...] = (
                Field("show_past", "Mostrar eventos pasados", "bool", False),
                _duration(8),
            )),
-    Widget("forecast", "Pronóstico", "Pronóstico de los próximos días.",
+    Widget("forecast", "Pronóstico de varios días",
+           "Máximas, mínimas y estado del cielo de los próximos 2 o 3 días en tus ciudades, una por página. "
+           "Para la temperatura de ahora usa Clima actual.",
            "Información", module="widgets.forecast", uses_network=True,
            settings=(
                Field("city", "Ciudades", "places", ["Barcelona|41.3888|2.1590"],

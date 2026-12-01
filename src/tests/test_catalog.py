@@ -86,6 +86,15 @@ class CatalogTest(unittest.TestCase):
         self.assertEqual(catalog.get("weather").module, "widgets.weather")
         self.assertTrue(catalog.get("weather").uses_network)
 
+    def test_weather_and_forecast_are_clearly_different(self):
+        weather, forecast = catalog.get("weather"), catalog.get("forecast")
+        self.assertEqual(weather.name, "Clima actual")
+        self.assertEqual(forecast.name, "Pronóstico de varios días")
+        self.assertIn("ahora", weather.description)
+        self.assertIn("próximos", forecast.description)
+        self.assertIn("Pronóstico", weather.description)  # each points to the other one
+        self.assertIn("Clima actual", forecast.description)
+
     def test_to_dict_is_json_serialisable(self):
         import json
         data = json.loads(json.dumps(catalog.to_dict()))

@@ -43,7 +43,7 @@ not just scaled.
 - [x] T7 Web panel city picker (user report): Clima can't pick a city. Clima and Reloj mundial need a searchable
   city selector (type → suggestions → chosen list), not free text. Clima picks cities/weather points (lat/lon).
 - [x] T8 Cuenta regresiva shows only the first event; must show all of the list.
-- [ ] T9 Clima vs Pronóstico are confusing: make the difference explicit (names/descriptions) and share the same city picker.
+- [x] T9 Clima vs Pronóstico are confusing: make the difference explicit (names/descriptions) and share the same city picker.
 - [ ] T10 Noticias says "configure the NAS URL" but the user can't find `nas_url` in the web panel.
 
 ## Acceptance
@@ -126,6 +126,14 @@ not just scaled.
 - RED: Ran 190, FAILED (errors=3): `countdown` has no `visit_plan`/`row_index`, `worldclock` has no `visit_plan`.
 - GREEN: Ran 190 tests, OK. Smoke 11 widgets, 0 failures. Simulator: 5 events at duration 8 -> visit 15.2 s,
   frames at 1/4/7/10/13 s showed Navidad, Ano nuevo, Reyes, Pascua, Verano.
+
+### T9 Clima vs Pronóstico (done; route: inline)
+- Finding: they are different widgets. Clima = current conditions (temperature + icon now, was python-weather,
+  now Open-Meteo `current`); Pronóstico = 2-3 day daily max/min + icon (Open-Meteo `daily`). Names/descriptions
+  ("Clima" / "Pronóstico de los próximos días") did not make that obvious. Both now use the same `geo` city picker (T7).
+- Fix: renamed to "Clima actual" and "Pronóstico de varios días"; descriptions say what each shows and point to the
+  other; README updated. Widget ids unchanged (settings kept). No widget deleted.
+- RED: Ran 191, FAILED (failures=1): `'Clima' != 'Clima actual'`. GREEN: Ran 191 tests, OK.
 
 ## Next step
 T4 (waiting for Pi diagnostics).

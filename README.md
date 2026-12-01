@@ -101,7 +101,7 @@ Invoke-RestMethod -Method Post -Uri http://localhost:8080/api/notify -Credential
 | Frases positivas | Frases con efectos de color | - | No |
 | Palabra | Palabra aleatoria deslizándose | - | No |
 | Reloj | Palabra aleatoria con la hora | - | No |
-| Clima | Temperatura actual de una ciudad | ciudades (buscador; vacía = al azar), duración | Sí |
+| Clima actual | El tiempo de ahora (temperatura e icono) en tus ciudades, una por página | ciudades (buscador; vacía = al azar), duración | Sí |
 | Comandos | Comandos de terminal parpadeando | - | No |
 | Imágenes | GIF animado al azar | duración | No |
 | Tetris | Reloj con la hora (HH:MM) formada por piezas de Tetris que caen | - | No |
@@ -110,7 +110,7 @@ Invoke-RestMethod -Method Post -Uri http://localhost:8080/api/notify -Credential
 | Deportes | Último resultado y próximo partido (TheSportsDB) | equipo, clave de API, duración | Sí |
 | Reloj mundial | Hora en varias ciudades | ciudades (buscador sin internet), 24 h, duración | No |
 | Cuenta regresiva | Días hasta tus fechas | eventos `Nombre\|AAAA-MM-DD`, mostrar pasados, duración | No |
-| Pronóstico | Próximos 2 o 3 días (Open-Meteo) | ciudades (buscador), días, duración | Sí |
+| Pronóstico de varios días | Máximas y mínimas de los próximos 2 o 3 días (Open-Meteo), una ciudad por página | ciudades (buscador), días, duración | Sí |
 | Notificaciones | Mensajes enviados por API/panel; no entra en la rotación | color, segundos y cola máxima por defecto | No |
 | Pixel art | Escena día/noche o Snake solo | estilo, mostrar hora, duración | No |
 | Noticias | Titulares de Google Noticias por tema, en marquesina; desactivado por defecto | servidor NAS, temas `Etiqueta\|búsqueda\|país` (ES o AR), titulares por tema, duración | Sí (vía el NAS) |
@@ -118,10 +118,10 @@ Invoke-RestMethod -Method Post -Uri http://localhost:8080/api/notify -Credential
 
 Sin internet, los widgets que lo usan muestran "Sin conexion" (o datos en caché) y el resto sigue funcionando.
 
-**Elegir ciudades**: Clima, Pronóstico y Reloj mundial usan un buscador en el panel web: escribe el nombre, elige
+**Elegir ciudades**: Clima actual, Pronóstico de varios días y Reloj mundial usan un buscador en el panel web: escribe el nombre, elige
 una sugerencia y se añade a la lista (puedes reordenarla o quitar ciudades). El Reloj mundial busca en una lista
 de ciudades incluida en la app (no necesita internet) y guarda su zona horaria; Clima y Pronóstico buscan con
-Open-Meteo y guardan las coordenadas. Las ciudades escritas a mano antes de existir el buscador siguen funcionando
+Open-Meteo y guardan las coordenadas. Clima actual muestra el tiempo de ahora; Pronóstico, los próximos días. Las ciudades escritas a mano antes de existir el buscador siguen funcionando
 (se buscan por nombre). Con varias ciudades, cada una tiene su página; si no caben en la duración, la visita se
 alarga para mostrarlas todas.
 Ninguno necesita claves de API.
