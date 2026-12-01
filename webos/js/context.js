@@ -35,6 +35,10 @@
       if (!o.net) return Promise.reject(new Error('no network layer'));
       return o.net.getJson(url, ttlMs);
     };
+    ctx.getText = function (url, ttlMs) {
+      if (!o.net || !o.net.getText) return Promise.reject(new Error('no network layer'));
+      return o.net.getText(url, ttlMs);
+    };
     /* Await a promise that does not know about aborts (network): rejects with AbortError on skip. */
     ctx.abortable = function (promise) {
       return new Promise(function (resolve, reject) {
