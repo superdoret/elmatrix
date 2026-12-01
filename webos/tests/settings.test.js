@@ -17,7 +17,7 @@ test('defaults come from the catalog', () => {
 
 test('widget ids: the catalog.py ones plus the new modes', () => {
   assert.deepStrictEqual(C.WIDGETS.map(w => w.id).sort(),
-    ['aquarium', 'clock', 'countdown', 'fireplace', 'fireworks', 'forecast', 'fotos', 'life', 'matrixrain', 'navidad', 'navidadvideo', 'phrases', 'pixelart', 'plasma', 'rates', 'sports', 'starfield', 'tetris', 'videos', 'visualizer', 'word', 'worldclock']);
+    ['aquarium', 'clock', 'countdown', 'fireplace', 'fireworks', 'forecast', 'fotos', 'life', 'matrixrain', 'navidad', 'navidadvideo', 'news', 'phrases', 'pixelart', 'plasma', 'rates', 'sports', 'starfield', 'tetris', 'videos', 'visualizer', 'word', 'worldclock']);
 });
 
 test('merge ignores garbage and keeps valid values', () => {

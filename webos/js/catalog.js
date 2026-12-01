@@ -91,6 +91,16 @@
         { key: 'api_key', label: 'Clave de API', type: 'text', def: '123', help: 'Clave de TheSportsDB (la gratuita actual es 123).' },
         duration(12)
       ] },
+    { id: 'news', name: 'Noticias', description: 'Titulares de Google Noticias por tema (necesita el Servidor NAS).', category: 'Información', network: true, def_enabled: false,
+      fields: [
+        { key: 'topics', label: 'Temas', type: 'list',
+          def: ['España||ES', 'Castellón|Castellón|ES', 'Sant Jordi|"Sant Jordi" Castellón|ES', 'Argentina||AR', 'Rosario|Rosario Santa Fe|AR'],
+          help: 'Uno por línea con el formato Etiqueta|búsqueda|país (ES o AR). Búsqueda vacía = portada del país.' },
+        { key: 'headlines_per_topic', label: 'Titulares por tema', type: 'number', def: 4, min: 1, max: 10, step: 1 },
+        { key: 'seconds_per_headline', label: 'Segundos por titular', type: 'number', def: 7, min: 3, max: 30, step: 1 },
+        { key: 'duration', label: 'Duración de la visita (segundos)', type: 'number', def: 60, min: 10, max: 600, step: 5,
+          help: 'Cuánto dura cada visita; la siguiente sigue con el próximo titular.' }
+      ] },
     { id: 'pixelart', name: 'Pixel art', description: 'Escena de día y noche, Navidad o un Snake que juega solo.', category: 'Entretenimiento', network: false, def_enabled: true,
       fields: [
         { key: 'style', label: 'Estilo', type: 'select', def: 'random', options: opts(['scene', 'Escena'], ['snake', 'Snake'], ['navidad', 'Navidad'], ['random', 'Al azar']) },

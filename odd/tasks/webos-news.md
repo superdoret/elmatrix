@@ -33,7 +33,13 @@ enforces CORS. The NAS nginx already serves the app with CORS, so it proxies Goo
   Deviation: `location ~ ^/news(/rss(/.*)?)$` + `rewrite ^/news(/rss.*)$ $1 break` instead of the prefix `/news/rss/`,
   so `/news/rss?...` (country top stories) is covered too; host still fixed. Template safety: the image's envsubst only
   replaces names matching `^ELMATRIX_`; `$news_host`/`$1` stay intact (verified in the rendered default.conf).
-- [ ] T3 news widget + catalog + wiring + tests + README + version 1.5.0 (route: delegated writer).
+- [x] T3 news widget + catalog + wiring + tests + README + version 1.5.0 (route: delegated writer).
+  `js/widgets/news.js` (pure `parseTopics`, `feedUrl`, regex `parseRss` with CDATA/entity decoding, `whenText`,
+  `wrapHeadline`), catalog entry `news` (Información, network, off by default), `tests/news.test.js` (14 tests),
+  index.html + tests/load.js + settings.test.js id list, README section + `?only=news`, version 1.5.0 (appinfo, package, lock x2).
+  Deviation: `wrapHeadline` gives big fonts at most 3 lines, but the smallest font (5x8) may use the full height before
+  truncating: a typical ~110-char Google headline does not fit 3 lines of 5x8 on the 192x108 grid.
+  Unknown topic countries (not ES/AR) skip the line instead of falling back to ES.
 
 ## Acceptance
 - `cd webos && npm test` green; `npm run build` OK; `bash webos/nas/deploy.test.sh` green; `nginx -t` on the new config if docker available.
@@ -49,5 +55,13 @@ enforces CORS. The NAS nginx already serves the app with CORS, so it proxies Goo
   and `/news/rss?hl=es-419&gl=AR&ceid=AR:es-419` -> 200 `application/xml` + `Access-Control-Allow-Origin: *`, no Set-Cookie;
   `/news/rssx`, `/news/other` -> 404; POST -> 403. `--network none`: nginx still starts, news -> 502. Containers removed.
 
+- T3: RED `node --test tests/news.test.js` -> 14/14 fail (module + catalog missing); GREEN 14/14 after news.js + catalog.
+  Layout change RED (1 fail: smallest font must use more lines) -> GREEN. Full `npm test` RED once (widget id list) -> GREEN
+  382/382. `npm run build`: 51 scripts, version 1.5.0 injected; dist ES5 guards pass. ASCII render of a frame with a real
+  Google News feed (captured through the proxy) checked header/counter/headline/footer layout.
+
+- Commits: T1 `e4518db`, T2 `ba9652a`, T3 = the `feat(webos): Noticias mode ...` commit that carries this line.
+
 ## Next step
-- T3.
+- User: redeploy the NAS (`webos/nas/release.sh`, tag 1.5.0), then try `?only=news` with Ajustes -> Servidor NAS set.
+- Not verified: Chromium 38 on the real TV (XHR text over the compat fetch), real NAS outbound HTTPS.
