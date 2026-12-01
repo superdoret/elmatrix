@@ -12,7 +12,8 @@ Por eso corre en el NAS un contenedor muy pequeño con **nginx** que:
 - sirve las carpetas que elijas por HTTP, **solo lectura** (no se puede subir, borrar ni cambiar nada);
 - devuelve el contenido de cada carpeta como una lista en JSON, que la TV usa para navegar;
 - permite pedir trozos de un archivo (`Range`: adelantar videos y leer la orientación de las fotos);
-- añade las cabeceras CORS para que la app de la TV pueda leerlo.
+- añade las cabeceras CORS para que la app de la TV pueda leerlo;
+- hace de intermediario para el RSS de Google Noticias (modo **Noticias**, ver más abajo).
 
 ## Cómo se despliega (mismo mecanismo que Padelfy)
 
@@ -51,7 +52,7 @@ está, el deploy falla en la comprobación y vuelve atrás. Se admiten puertos e
 | Archivo | Para qué |
 |---|---|
 | `compose.yml` | El servicio `media` (contenedor `elmatrix-media`, red host, imagen por variable del bundle). |
-| `nginx.conf` | Plantilla de nginx: listados JSON, CORS, `Range`, solo `GET`/`HEAD`, `OPTIONS` 204. El puerto lo completa la imagen. |
+| `nginx.conf` | Plantilla de nginx: listados JSON, CORS, `Range`, solo `GET`/`HEAD`, `OPTIONS` 204, proxy de noticias `/news/rss`. El puerto lo completa la imagen. |
 | `build-bundle.sh` | (PC) Arma `dist/elmatrix-media-<TAG>.tar.gz` y su `.sha256`. |
 | `release.sh` | (PC) Arma el bundle, lo copia al NAS y ejecuta `deploy.sh deploy` por SSH. |
 | `deploy.sh` | (NAS) Instala, despliega, vuelve atrás e informa el estado. |
@@ -181,6 +182,26 @@ configuración de carpetas anterior (código `10`).
 - En el NAS: `sudo bash /mnt/md0/User/matias/elmatrix-data/deploy.sh status` muestra release actual y anterior,
   contenedor, puerto, carpetas (marca las que no existen), si responde el listado y el estado del binario de Compose.
 
+## Noticias (proxy de Google Noticias)
+
+El modo **Noticias** de la TV lee el RSS de Google Noticias, pero Google no manda cabeceras CORS y la app de la TV no
+puede leerlo directo. Por eso el mismo nginx responde en `/news/rss` y `/news/rss/...` pidiendo esa misma ruta a
+`https://news.google.com/rss...` y le añade el CORS de siempre:
+
+- solo va a `news.google.com` (el host es fijo, desde la TV solo cambia la ruta y la búsqueda) y solo con `GET`;
+- no reenvía cookies en ningún sentido;
+- resuelve el DNS al pedir (no al arrancar): si el NAS arranca sin internet, nginx levanta igual y las fotos y videos
+  siguen andando; solo las noticias muestran "Sin conexión".
+
+Viene en la plantilla `nginx.conf`, así que **hay que volver a desplegar el NAS** una vez (desde la versión 1.5.0):
+
+```sh
+webos/nas/release.sh                 # tag = versión de webos/appinfo.json (1.5.0)
+```
+
+Para comprobarlo desde la PC: `http://192.168.18.201:8099/news/rss?hl=es&gl=ES&ceid=ES:es` tiene que devolver un XML
+(`<rss ...>`). El NAS necesita salida a internet por HTTPS (puerto 443).
+
 ## Configurar la TV
 
 En la app: **OK → Ajustes → Servidor NAS** y escribí `http://192.168.18.201:8099` (si escribís solo `IP:8099` se completa
@@ -221,6 +242,8 @@ Para diagnosticar con ayuda, pegá la salida de `deploy.sh status` y de `sudo do
 - Es solo para tu red local: **no abras el puerto 8099 en el router** ni lo publiques en internet. Cualquiera que llegue
   a ese puerto puede ver las fotos de las carpetas montadas (no hay contraseña).
 - Es de solo lectura: las carpetas se montan con `read_only` y nginx rechaza todo lo que no sea leer (`GET`/`HEAD`).
+- El proxy de noticias solo llega a `news.google.com/rss` (host fijo, solo `GET`, sin cookies): no sirve para pedir
+  otras páginas de internet desde tu red.
 - Solo se ve lo que configures en `MEDIA_<n>`; el resto del NAS no es accesible. Los archivos y carpetas ocultos (que
   empiezan con punto) no se sirven.
 - Con red host el contenedor comparte la red del NAS; nginx corre con la configuración de la imagen oficial y solo

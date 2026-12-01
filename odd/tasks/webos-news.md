@@ -29,7 +29,10 @@ enforces CORS. The NAS nginx already serves the app with CORS, so it proxies Goo
 - [x] T1 net.js `getText` + tests (route: delegated writer, trigger: 2+ non-trivial files).
   Shape: private shared core `Net.prototype.request(url, ttl, kind, read)`; `getText`/`getJson` call it with `res.text()`/`res.json()`
   (keeps the json-only test fakes valid); cache key `<kind> <url>` so text/JSON entries never collide. `ctx.getText` in context.js.
-- [ ] T2 nginx `/news/rss/` proxy + deploy.test.sh + NAS README (route: delegated writer).
+- [x] T2 nginx news proxy + deploy.test.sh + NAS README (route: delegated writer).
+  Deviation: `location ~ ^/news(/rss(/.*)?)$` + `rewrite ^/news(/rss.*)$ $1 break` instead of the prefix `/news/rss/`,
+  so `/news/rss?...` (country top stories) is covered too; host still fixed. Template safety: the image's envsubst only
+  replaces names matching `^ELMATRIX_`; `$news_host`/`$1` stay intact (verified in the rendered default.conf).
 - [ ] T3 news widget + catalog + wiring + tests + README + version 1.5.0 (route: delegated writer).
 
 ## Acceptance
@@ -40,5 +43,11 @@ enforces CORS. The NAS nginx already serves the app with CORS, so it proxies Goo
 - T1: RED `node --test tests/app.test.js` -> 2 fail (`net.getText is not a function`), then 1 fail (`ctx.getText is not a function`);
   GREEN `npm test` -> 368/368 pass.
 
+- T2: RED `bash webos/nas/deploy.test.sh` -> 25/26 (new case `nginx: el proxy de noticias...` fails: no location);
+  GREEN 26/26; `shellcheck -x deploy.test.sh` clean. Docker `nginx:1.27-alpine` with the rendered template: `nginx -t` OK.
+  Host-network container (bridge had no outbound TCP in this sandbox): `/news/rss/search?q=Castell%C3%B3n&hl=es&gl=ES&ceid=ES:es`
+  and `/news/rss?hl=es-419&gl=AR&ceid=AR:es-419` -> 200 `application/xml` + `Access-Control-Allow-Origin: *`, no Set-Cookie;
+  `/news/rssx`, `/news/other` -> 404; POST -> 403. `--network none`: nginx still starts, news -> 502. Containers removed.
+
 ## Next step
-- T2.
+- T3.

@@ -378,6 +378,29 @@ t_init_crea_estructura_y_env_sin_pisar() {
   afirmar "no pisa el .env existente" command grep -q "MEDIA_9=x" "${DATA}/.env"
 }
 
+# --- plantilla de nginx: proxy de noticias -----------------------------------------------------------------------------
+# news_block: el bloque `location` del proxy de noticias de nginx.conf (desde su línea hasta la llave que lo cierra).
+news_block() {
+  awk '/location .*\/news/ { on = 1 } on { print; if ($0 ~ /^    }/) exit }' "${here}/nginx.conf"
+}
+
+t_nginx_proxy_de_noticias_solo_google_news() {
+  local block
+  block="$(news_block)"
+  afirmar "existe la location de noticias" [ -n "${block}" ] || return 1
+  afirmar "cubre /news/rss y /news/rss/..." contiene "${block}" 'location ~ ^/news(/rss(/.*)?)$' || return 1
+  afirmar "solo GET" contiene "${block}" "limit_except GET" || return 1
+  afirmar "host fijo" contiene "${block}" "set \$news_host news.google.com;" || return 1
+  afirmar "proxy al host fijo" contiene "${block}" "proxy_pass https://\$news_host;" || return 1
+  afirmar "DNS perezoso (arranca sin red)" contiene "${block}" "resolver " || return 1
+  afirmar "SNI" contiene "${block}" "proxy_ssl_server_name on;" || return 1
+  afirmar "sin cookies hacia Google" contiene "${block}" 'proxy_set_header Cookie "";' || return 1
+  afirmar "sin cookies hacia la TV" contiene "${block}" "proxy_hide_header Set-Cookie;" || return 1
+  afirmar "sin add_header propio (hereda el CORS del server)" no contiene "${block}" "add_header" || return 1
+  # envsubst de la imagen solo reemplaza ELMATRIX_*: ninguna otra variable puede ir con ${...}.
+  afirmar "solo variables ELMATRIX_ con \${...}" no command grep -Eq '\$\{[^E]|\$\{E[^L]' "${here}/nginx.conf"
+}
+
 caso "deploy: rechaza un bundle cuyo SHA-256 no coincide con su .sha256" t_rechaza_bundle_con_sha_distinto
 caso "deploy: rechaza un bundle con contenido que no coincide con SHA256SUMS" t_rechaza_bundle_con_contenido_alterado
 caso "deploy: rechaza un tag igual al release actual" t_rechaza_tag_igual_al_actual
@@ -403,6 +426,7 @@ caso "compose: con --compose-bin un SHA distinto solo advierte" t_compose_explic
 caso "compose: rechaza un binario que no es v2" t_compose_que_no_es_v2_se_rechaza
 caso "install-compose: verifica el SHA-256 fijado antes de instalar" t_install_compose_verifica_el_sha
 caso "init: crea la estructura y el .env sin pisar uno existente" t_init_crea_estructura_y_env_sin_pisar
+caso "nginx: el proxy de noticias solo va a Google News, solo GET y sin cookies" t_nginx_proxy_de_noticias_solo_google_news
 
 printf '\n%s de %s casos, %s fallidos\n' "$((total - failures))" "${total}" "${failures}"
 [ "${failures}" -eq 0 ]
