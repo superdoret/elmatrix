@@ -7,7 +7,7 @@ import settings
 
 LEGACY = ["phrases", "word", "clock", "weather", "commands", "images", "tetris"]
 NEW = ["rates", "sysinfo", "sports", "worldclock", "countdown", "forecast",
-       "notifications", "pixelart"]
+       "notifications", "pixelart", "news"]
 
 
 class CatalogTest(unittest.TestCase):
@@ -45,6 +45,17 @@ class CatalogTest(unittest.TestCase):
         w = catalog.get("notifications")
         self.assertFalse(w.rotation)
         self.assertFalse(w.default_enabled)
+
+    def test_news_is_an_opt_in_network_widget(self):
+        w = catalog.get("news")
+        self.assertEqual(w.module, "widgets.news")
+        self.assertEqual(w.category, "Información")
+        self.assertTrue(w.uses_network)
+        self.assertFalse(w.default_enabled)
+        defaults = w.defaults()
+        self.assertEqual(defaults["nas_url"], "")
+        self.assertEqual(defaults["topics"][0], "España||ES")
+        self.assertEqual(len(defaults["topics"]), 5)
 
     def test_to_dict_is_json_serialisable(self):
         import json

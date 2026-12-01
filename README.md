@@ -16,7 +16,7 @@ src/
 ├── settings.py      # ajustes guardados en data/settings.json
 ├── widget_base.py   # base de los widgets nuevos        net.py   # HTTP con caché y modo offline
 ├── text.py  weather.py  commands.py  images.py  tetris.py  positive-phrases.py   # widgets originales
-├── widgets/         # widgets nuevos (rates, sysinfo, sports, worldclock, countdown, forecast, notify, pixelart)
+├── widgets/         # widgets nuevos (rates, sysinfo, sports, worldclock, countdown, forecast, notify, pixelart, news)
 ├── webpanel/        # server.py (API, solo stdlib) e index.html (panel, sin CDN)
 ├── tests/           # tests unitarios y smoke
 ├── data/            # ajustes y caché en tiempo de ejecución (gitignored)
@@ -113,9 +113,14 @@ Invoke-RestMethod -Method Post -Uri http://localhost:8080/api/notify -Credential
 | Pronóstico | Próximos 2 o 3 días (Open-Meteo) | ciudad, días, duración | Sí |
 | Notificaciones | Mensajes enviados por API/panel; no entra en la rotación | color, segundos y cola máxima por defecto | No |
 | Pixel art | Escena día/noche o Snake solo | estilo, mostrar hora, duración | No |
+| Noticias | Titulares de Google Noticias por tema, en marquesina; desactivado por defecto | servidor NAS, temas `Etiqueta\|búsqueda\|país` (ES o AR), titulares por tema, duración | Sí (vía el NAS) |
 
 Sin internet, los widgets que lo usan muestran "Sin conexion" (o datos en caché) y el resto sigue funcionando.
 Ninguno necesita claves de API.
+
+**Noticias** lee el RSS de Google Noticias a través del proxy `/news/rss` del NAS (el mismo que usa la app de
+la TV, ver `webos/nas/nginx.conf`); cada feed se pide como mucho cada 15 minutos. Si el NAS no responde muestra
+"Sin conexion", y si no hay URL configurada pide configurarla. Cada visita sigue con el titular siguiente.
 
 Los ajustes se guardan en `src/data/settings.json` (ignorado por git; carpeta configurable con `ELMATRIX_DATA_DIR`).
 

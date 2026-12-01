@@ -182,6 +182,20 @@ WIDGETS: Tuple[Widget, ...] = (
                Field("show_clock", "Mostrar hora", "bool", True),
                _duration(20),
            )),
+    Widget("news", "Noticias", "Titulares de Google Noticias por tema (necesita el servidor NAS).",
+           "Información", module="widgets.news", uses_network=True, default_enabled=False,
+           settings=(
+               Field("nas_url", "Servidor NAS", "text", "",
+                     "URL del NAS con el proxy de noticias, por ejemplo http://192.168.1.10:8080."),
+               Field("topics", "Temas", "list",
+                     ["España||ES", "Castellón|Castellón|ES", 'Sant Jordi|"Sant Jordi" Castellón|ES',
+                      "Argentina||AR", "Rosario|Rosario Santa Fe|AR"],
+                     "Uno por línea con el formato Etiqueta|búsqueda|país (ES o AR). "
+                     "Búsqueda vacía = portada del país."),
+               Field("headlines_per_topic", "Titulares por tema", "number", 4,
+                     min=1, max=10, step=1),
+               _duration(60, 10, 600),
+           )),
 )
 
 _BY_ID = {w.id: w for w in WIDGETS}

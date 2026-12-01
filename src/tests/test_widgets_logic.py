@@ -17,7 +17,7 @@ sys.path.insert(0, os.path.join(SRC, "simulator"))
 import net
 import paths
 import widget_base
-from widgets import countdown, forecast, notify, pixelart, rates, sports, sysinfo, worldclock
+from widgets import countdown, forecast, news, notify, pixelart, rates, sports, sysinfo, worldclock
 
 
 class FakeResponse(object):
@@ -87,6 +87,27 @@ class NetTests(DataDirTestCase):
         self.addCleanup(http_error.close)
         with self.assertRaises(net.NetError):
             net.get_json(self.URL, opener=opener_failing(http_error))
+
+    def test_get_text_returns_body_and_caches_separately_from_json(self):
+        calls = []
+        text = net.get_text(self.URL, opener=opener_returning("<rss>ñ</rss>", calls))
+        self.assertEqual(text, "<rss>\u00f1</rss>")
+        self.assertIn("elmatrix", calls[0].get_header("User-agent"))
+        self.assertNotEqual(net._cache_file(self.URL), net._text_cache_file(self.URL))
+
+    def test_get_text_fresh_cache_and_stale_fallback(self):
+        net.get_text(self.URL, cache_seconds=60, opener=opener_returning("<a/>"))
+        calls = []
+        self.assertEqual(net.get_text(self.URL, cache_seconds=60,
+                                      opener=opener_failing(OSError("x"), calls)), "<a/>")
+        self.assertEqual(calls, [])
+        net._write_cache(net._text_cache_file(self.URL), "<old/>", ts=1.0)
+        self.assertEqual(net.get_text(self.URL, cache_seconds=60,
+                                      opener=opener_failing(urllib.error.URLError("down"))), "<old/>")
+
+    def test_get_text_without_cache_raises_neterror(self):
+        with self.assertRaises(net.NetError):
+            net.get_text(self.URL, opener=opener_failing(urllib.error.URLError("down")))
 
 
 class WidgetBaseTests(unittest.TestCase):
@@ -371,6 +392,101 @@ class PixelartTests(unittest.TestCase):
 
     def test_place_food_on_full_board(self):
         self.assertIsNone(pixelart.place_food([(0, 0), (1, 0)], 2, 1))
+
+
+RSS_SAMPLE = """<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0"><channel><title>Google News</title>
+<item><title>Castell&#243;n abre el mercado de Navidad - Diario &amp; Cia</title>
+<link>https://news.google.com/x</link>
+<pubDate>Mon, 30 Nov 2026 10:00:00 GMT</pubDate>
+<source url="https://diario.example">Diario &amp; Cia</source></item>
+<item><title><![CDATA[Rosario: <b>lluvias</b> y   tormentas]]></title>
+<source url="https://x.example">La Capital</source></item>
+<item><title>   </title><source url="https://y">Nadie</source></item>
+<item><title>Sin fuente &quot;citada&quot; &#x41;</title></item>
+</channel></rss>"""
+
+
+class NewsTests(unittest.TestCase):
+    def test_parse_topics(self):
+        topics = news.parse_topics(["Espa\u00f1a||ES", "Rosario|Rosario Santa Fe|ar", "|nada|ES",
+                                    "Mal|x|FR", "Solo etiqueta", None])
+        self.assertEqual(topics, [
+            {"label": "Espa\u00f1a", "query": "", "country": "ES"},
+            {"label": "Rosario", "query": "Rosario Santa Fe", "country": "AR"},
+            {"label": "Solo etiqueta", "query": "", "country": "ES"},
+        ])
+        self.assertEqual(news.parse_topics("nope"), [])
+
+    def test_normalize_base(self):
+        self.assertEqual(news.normalize_base(" 192.168.1.10:8080/ "), "http://192.168.1.10:8080")
+        self.assertEqual(news.normalize_base("https://nas.local//media//"), "https://nas.local/media")
+        self.assertEqual(news.normalize_base("nas.local"), "http://nas.local")
+        for bad in ("", "   ", "ftp://nas", "http://", "http://bad host"):
+            self.assertEqual(news.normalize_base(bad), "", bad)
+
+    def test_feed_url_matches_tv_app(self):
+        base = "http://nas:8080"
+        self.assertEqual(news.feed_url(base, {"label": "E", "query": "", "country": "ES"}),
+                         "http://nas:8080/news/rss?hl=es&gl=ES&ceid=ES:es")
+        self.assertEqual(
+            news.feed_url(base, {"label": "S", "query": '"Sant Jordi" Castell\u00f3n', "country": "ES"}),
+            "http://nas:8080/news/rss/search?q=%22Sant%20Jordi%22%20Castell%C3%B3n&hl=es&gl=ES&ceid=ES:es")
+        self.assertEqual(news.feed_url(base, {"label": "A", "query": "", "country": "AR"}),
+                         "http://nas:8080/news/rss?hl=es-419&gl=AR&ceid=AR:es-419")
+
+    def test_parse_rss(self):
+        items = news.parse_rss(RSS_SAMPLE)
+        self.assertEqual([i["title"] for i in items], [
+            "Castell\u00f3n abre el mercado de Navidad",
+            "Rosario: <b>lluvias</b> y tormentas",
+            'Sin fuente "citada" A',
+        ])
+        self.assertEqual(items[0]["source"], "Diario & Cia")
+        self.assertEqual(items[1]["source"], "La Capital")
+        self.assertEqual(items[2]["source"], "")
+
+    def test_parse_rss_broken_or_empty(self):
+        for bad in ("", None, "<html>oops", "<item><title>unclosed"):
+            self.assertEqual(news.parse_rss(bad), [])
+
+    def test_build_slides_respects_per_topic_and_skips_failed_feeds(self):
+        topics = [{"label": "A", "query": "", "country": "ES"},
+                  {"label": "B", "query": "", "country": "ES"},
+                  {"label": "C", "query": "", "country": "AR"}]
+        feed = lambda n: [{"title": "t%d" % i, "source": "s"} for i in range(n)]  # noqa: E731
+        slides = news.build_slides(topics, [feed(5), None, feed(1)], per_topic=2)
+        self.assertEqual([(s["label"], s["title"], s["n"], s["of"]) for s in slides],
+                         [("A", "t0", 1, 2), ("A", "t1", 2, 2), ("C", "t0", 1, 1)])
+
+    def test_marquee_text_is_ascii_folded(self):
+        text = news.marquee_text({"title": "Ma\u00f1ana \u00e9xito \u201cya\u201d", "source": "El Pa\u00eds"})
+        self.assertEqual(text, "Manana exito ?ya? - El Pais")
+        self.assertEqual(news.marquee_text({"title": "Solo", "source": ""}), "Solo")
+
+    def test_slide_seconds_scrolls_fully_once_and_honours_minimum(self):
+        self.assertAlmostEqual(news.slide_seconds(300, 64, speed=30, minimum=4), 364 / 30.0)
+        self.assertEqual(news.slide_seconds(10, 64, speed=30, minimum=4), 4)
+
+    def test_marquee_x(self):
+        self.assertEqual(news.marquee_x(40, 64, 0.0, speed=30), 12)    # fits: centred, static
+        self.assertEqual(news.marquee_x(40, 64, 5.0, speed=30), 12)
+        self.assertEqual(news.marquee_x(300, 64, 0.0, speed=30), 64)   # enters from the right edge
+        self.assertEqual(news.marquee_x(300, 64, 1.0, speed=30), 34)
+        self.assertEqual(news.marquee_x(300, 64, 100.0, speed=30), -300)  # stays off panel at the end
+
+    def test_slide_at(self):
+        durations = [4.0, 6.0, 2.0]
+        self.assertEqual(news.slide_at(durations, 0.0), (0, 0.0))
+        self.assertEqual(news.slide_at(durations, 5.0), (1, 1.0))
+        self.assertEqual(news.slide_at(durations, 11.5), (2, 1.5))
+        self.assertEqual(news.slide_at(durations, 13.0), (0, 1.0))  # loops
+
+    def test_rotation_index_persists_between_visits(self):
+        self.assertEqual(news.start_index(None, 5), 0)
+        self.assertEqual(news.start_index(7, 5), 2)
+        self.assertEqual(news.start_index("x", 5), 0)
+        self.assertEqual(news.start_index(3, 0), 0)
 
 
 if __name__ == "__main__":
