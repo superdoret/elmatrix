@@ -22,7 +22,7 @@ function player(opts) {
   const clock = new FakeClock(), log = [], online = { v: true };
   const p = new SP.StreamPlayer({
     url: 'https://example.test/s.mp3', timers: clock, isOnline: () => online.v,
-    createElement: () => new FakeAudio(opts && opts.playResult),
+    createElement: () => new FakeAudio(opts && opts.playResult), cors: opts && opts.cors,
     onChange: (state, info) => log.push([state, info])
   });
   return { p, clock, log, online, els: FakeAudio.all, states: () => log.map(l => l[0]) };
@@ -30,6 +30,12 @@ function player(opts) {
 
 test('backoff is exponential and capped at 60 s', () => {
   assert.deepStrictEqual([1, 2, 3, 4, 5, 6, 7, 8].map(SP.backoffMs), [2000, 4000, 8000, 16000, 32000, 60000, 60000, 60000]);
+});
+
+test('connect: a stream without CORS headers is requested without crossOrigin (an anonymous request would fail)', () => {
+  const t = player({ cors: false });
+  t.p.start();
+  assert.ok(!t.els[0].crossOrigin, 'crossOrigin must be unset');
 });
 
 test('connect: configures the element, plays, reports playing', () => {
