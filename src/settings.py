@@ -34,6 +34,14 @@ GLOBAL_FIELDS = (
           "Tiempo de espera entre un widget y el siguiente.", min=0, max=300, step=1),
     Field("brightness", "Brillo", "number", 30,
           "Solo en el panel real; el simulador siempre usa 100.", min=1, max=100, step=1),
+    Field("gpio_slowdown", "Ralentizar GPIO (0 a 4)", "number", 1,
+          "Solo en el panel real. Un valor más bajo da más refresco y menos parpadeo en una Pi lenta "
+          "(Pi Zero: 0 o 1). Súbelo solo si el panel muestra basura o píxeles fantasma. "
+          "Se aplica desde el próximo widget.", min=0, max=4, step=1),
+    Field("pwm_bits", "Bits de color PWM (1 a 11)", "number", 7,
+          "Solo en el panel real. Menos bits dan más refresco y menos líneas parpadeando, "
+          "pero menos niveles de color (7 se ve bien; en una Pi Zero prueba 5 o 6). "
+          "Se aplica desde el próximo widget.", min=1, max=11, step=1),
     Field("order", "Orden", "select", "shuffle",
           "Cómo se eligen los widgets de la rotación.",
           options=({"value": "shuffle", "label": "Aleatorio"},

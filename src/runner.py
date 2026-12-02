@@ -22,7 +22,6 @@ HERE = paths.BASE_DIR
 BASE_ARGS = (
     "--led-cols=64",
     "--led-gpio-mapping=adafruit-hat",
-    "--led-slowdown-gpio=4",
     # Keep root after hardware init: the library otherwise drops to 'daemon',
     # which cannot reach the data dir under /home/<user> (settings, caches).
     "--led-no-drop-privs",
@@ -102,8 +101,12 @@ class ModeRunner(object):
         return cols, rows
 
     def build_base_args(self):
-        brightness = 100 if self.simulator else settings.get_global()["brightness"]
-        return list(BASE_ARGS) + ["--led-brightness=%d" % brightness]
+        g = settings.get_global()
+        brightness = 100 if self.simulator else g["brightness"]
+        # Tuned from the web panel; read on every widget start, so no restart needed.
+        return list(BASE_ARGS) + ["--led-brightness=%d" % brightness,
+                                  "--led-slowdown-gpio=%d" % g["gpio_slowdown"],
+                                  "--led-pwm-bits=%d" % g["pwm_bits"]]
 
     def build_args(self, widget, extra_args=()):
         return (self.build_base_args() + list(widget.args)

@@ -1220,7 +1220,7 @@ footer.foot{border-top:1px solid var(--line);color:var(--muted);font-size:var(--
     var type = f.type;
     var head = function (labelFor) {
       var kids = [el("label", { "class": "lbl", "for": labelFor, text: opts.slider || type === "number" ? plainLabel(f) : f.label })];
-      if (f.key === "brightness") { kids.push(el("span", { "class": "badge-real", text: "Solo panel real" })); }
+      if (f.key === "brightness" || f.key === "gpio_slowdown" || f.key === "pwm_bits") { kids.push(el("span", { "class": "badge-real", text: "Solo panel real" })); }
       if (f.required) { kids.push(el("span", { "class": "badge-real", text: "Obligatorio" })); }
       return el("div", { "class": "field-head" }, kids);
     };

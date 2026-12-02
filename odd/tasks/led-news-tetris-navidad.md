@@ -149,6 +149,19 @@ not just scaled.
 - GREEN: Ran 193 tests, OK. Playwright on the headless panel: badge visible -> click opens the drawer with the
   placeholder -> fill + Guardar -> badge hidden.
 
+### T4 Panel flicker (done; route: delegated writer)
+- Finding: measured refresh 103-154 Hz with dips to 55 Hz on a Pi Zero W. `runner.py` hard-coded
+  `--led-slowdown-gpio=4` (max, for fast Pis) and the lib default pwm_bits=11 is also heavy for a Zero.
+  Also `--led-scan-mode` was parsed in `base.py` but never applied to the options.
+- Fix: global settings `gpio_slowdown` (0-4, default 1) and `pwm_bits` (1-11, default 7), editable in the web
+  panel (new fields badged "Solo panel real"); `build_base_args()` reads them on every widget start (no restart);
+  CLI extra args still win (argparse, later wins; test added). `--led-scan-mode` now applied via
+  `Base.build_options()`; default changed to None so behaviour is unchanged unless the flag is passed.
+  `limit_refresh` skipped: bindings expose `limit_refresh_rate_hz` but `base.py` has no flag for it, not trivial.
+  README section "Si el panel parpadea o se ven líneas".
+- RED: 201 tests, failures=4, errors=4. GREEN: Ran 201 tests, OK; smoke 11 widgets, 0 failures; headless panel:
+  catalog lists both fields, PUT 2/6 saved, pwm_bits 12 and gpio_slowdown 5 -> 400; Playwright shows both fields.
+
 ## Next step
-T4 (waiting for Pi diagnostics). On the Pi: pull, restart the service (catalog and settings schema changed),
+T4 on the Pi: pull, restart the service once, then tune in the panel (try slowdown 0-1, bits 5-6) with audio off. On the Pi: pull, restart the service (catalog and settings schema changed),
 re-check cities in Clima actual / Pronóstico / Reloj mundial, and set the Noticias URL del NAS.

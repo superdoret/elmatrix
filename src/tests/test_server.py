@@ -170,6 +170,17 @@ class WriteApiTest(ServerBase):
         self.assertEqual(self.call("PUT", "/api/settings", {"brightness": 500})[0], 400)
         self.assertEqual(self.call("PUT", "/api/settings", {"x": 1})[0], 400)
 
+    def test_panel_tuning_settings(self):
+        status, body = self.call("GET", "/api/catalog")
+        keys = [f["key"] for f in body["global_fields"]]
+        self.assertIn("gpio_slowdown", keys)
+        self.assertIn("pwm_bits", keys)
+        status, body = self.call("PUT", "/api/settings", {"gpio_slowdown": 2, "pwm_bits": 6})
+        self.assertEqual((status, body["global"]["gpio_slowdown"], body["global"]["pwm_bits"]),
+                         (200, 2, 6))
+        self.assertEqual(self.call("PUT", "/api/settings", {"pwm_bits": 12})[0], 400)
+        self.assertEqual(self.call("PUT", "/api/settings", {"gpio_slowdown": 5})[0], 400)
+
     def test_content_type_required(self):
         for headers in ({}, {"Content-Type": "text/plain"},
                         {"Content-Type": "application/x-www-form-urlencoded"}):

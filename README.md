@@ -255,5 +255,14 @@ Los argumentos desconocidos se pasan a cada widget. El brillo se ajusta en el pa
 | Vista previa "solo disponible en el simulador" | Es lo esperado en la Raspberry. |
 | Un widget muestra "Sin conexion" | Sin internet o el servicio externo no responde; reintenta solo. |
 | `CERTIFICATE_VERIFY_FAILED` (macOS, python.org) | Ejecutá "Install Certificates.command". |
-| Parpadeo en el panel | Subir `--led-slowdown-gpio` o agregar `--led-no-hardware-pulse`. |
+| Parpadeo en el panel | Ver la sección "Si el panel parpadea o se ven líneas". |
 | Colores cambiados | Probar `--led-rgb-sequence=RBG` (u otro orden). |
+
+### Si el panel parpadea o se ven líneas
+
+En una Raspberry Pi lenta (sobre todo la Pi Zero, de un solo núcleo) el refresco cae y se ven líneas horizontales parpadeando. Se ajusta desde el panel web, en los ajustes globales, y se aplica desde el siguiente widget, sin reiniciar:
+
+- **Ralentizar GPIO** (0 a 4, por defecto 1): un valor más bajo da más refresco. Súbelo solo si el panel muestra basura o píxeles fantasma. En una Pi Zero usa 0 o 1.
+- **Bits de color PWM** (1 a 11, por defecto 7): menos bits dan más refresco y menos parpadeo, a costa de menos niveles de color. En una Pi Zero prueba 5 o 6.
+
+Además, el audio de la Pi debe estar apagado, porque usa el mismo hardware que el panel: en `/boot/config.txt` (o `/boot/firmware/config.txt`) pon `dtparam=audio=off` y crea `/etc/modprobe.d/blacklist-rgb-matrix.conf` con `blacklist snd_bcm2835`; luego reinicia la Pi. Para medir el refresco, pasa `--led-show-refresh` a `main.py`. Los argumentos que pases por línea de comandos tienen prioridad sobre estos ajustes.
