@@ -29,9 +29,9 @@ Parámetros de URL útiles para pruebas:
 
 ## Línea de créditos
 
-En la parte inferior de la pantalla, en todos los modos, aparece "Desarrollado por Matias Toro" a la izquierda y la versión (por ejemplo "v1.6.2") a la derecha. El texto está en un solo sitio (`index.html`, elemento `#credit`) y un test comprueba que llega a `dist/index.html`. La versión sale de `appinfo.json`: el build la inyecta en `dist/index.html` y, si abrís `index.html` directamente para desarrollar, la app la lee de `appinfo.json`. Los Ajustes también la muestran.
+En la parte inferior de la pantalla, en todos los modos, aparece "Desarrollado por Matias Toro" a la izquierda y la versión (por ejemplo "v1.6.3") a la derecha. El texto está en un solo sitio (`index.html`, elemento `#credit`) y un test comprueba que llega a `dist/index.html`. La versión sale de `appinfo.json`: el build la inyecta en `dist/index.html` y, si abrís `index.html` directamente para desarrollar, la app la lee de `appinfo.json`. Los Ajustes también la muestran.
 
-**Cambiar la versión**: editá `"version"` en `appinfo.json` y en `package.json` (y `package-lock.json`); un test comprueba que coincidan. webOS exige el formato x.y.z. El paquete se llama según la versión: `com.elmatrix.tv_1.6.2_all.ipk`. La rejilla de LEDs reserva una franja inferior del 6,5 % de la altura para esa línea, así que no tapa el contenido.
+**Cambiar la versión**: editá `"version"` en `appinfo.json` y en `package.json` (y `package-lock.json`); un test comprueba que coincidan. webOS exige el formato x.y.z. El paquete se llama según la versión: `com.elmatrix.tv_1.6.3_all.ipk`. La rejilla de LEDs reserva una franja inferior del 6,5 % de la altura para esa línea, así que no tapa el contenido.
 
 ## Compilar para el televisor (ES5)
 
@@ -51,8 +51,8 @@ Requisitos: TV LG con webOS 3.x o superior, cuenta de LG Developer y la app **De
 
 1. Instalá las herramientas: `npm i -g @webos-tools/cli`
 2. Registrá la TV: `ares-setup-device` (agregá un dispositivo con la IP de la TV, puerto 9922, usuario `prisoner`)
-3. Compilá y empaquetá: `npm run build` y luego `ares-package dist` (genera `com.elmatrix.tv_<versión>_all.ipk`, por ejemplo `com.elmatrix.tv_1.6.2_all.ipk`)
-4. Instalá: `ares-install --device <nombre> com.elmatrix.tv_1.6.2_all.ipk`
+3. Compilá y empaquetá: `npm run build` y luego `ares-package dist` (genera `com.elmatrix.tv_<versión>_all.ipk`, por ejemplo `com.elmatrix.tv_1.6.3_all.ipk`)
+4. Instalá: `ares-install --device <nombre> com.elmatrix.tv_1.6.3_all.ipk`
 5. Abrila: `ares-launch --device <nombre> com.elmatrix.tv`
 
 Los pasos 3 a 5 están automatizados en `./deploy.sh <nombre-de-la-tv>` (desde `webos/`): compila, empaqueta, instala y abre la app. Sin argumento o con un nombre desconocido lista las TVs registradas. Después publica el `.ipk` como release de GitHub `v<versión>` (con `gh`), una sola vez por versión y solo si no hay cambios sin commitear y el commit está subido; si falla o se omite, la instalación en la TV no se ve afectada.
@@ -132,10 +132,10 @@ El texto se actualiza una vez por segundo y solo si cambió, así que el propio 
 | Nivel | Rejilla de LEDs | Aspecto | Fotogramas | Partículas |
 |-------|-----------------|---------|------------|------------|
 | Normal | 192 columnas | LEDs redondos con brillo | los de cada widget (hasta 30) | 100 % |
-| Ahorro | 128 columnas (LED 1,5 veces mayor) | redondos, sin brillo | máx. 20 | 60 % |
-| Mínimo | 96 columnas (LED 2 veces mayor) | cuadrados planos, sin brillo | máx. 12 | 30 % |
+| Ahorro | 192 columnas | redondos, sin brillo | máx. 20 | 60 % |
+| Mínimo | 192 columnas | cuadrados planos, sin brillo | máx. 12 | 30 % |
 
-Los widgets usan la rejilla que haya (ajustan sus textos con las fuentes disponibles). Las escenas de **Navidad** están dibujadas sobre una rejilla de diseño de 192x100: en Ahorro y Mínimo se dibujan en esa rejilla fuera de pantalla y se **reducen con un filtro de caja** (sin recortar nada, centradas). Los widgets pesados (fuegos artificiales, estrellas, acuario, chimenea, escenas de Navidad) reducen su número de partículas con el factor de calidad (`ctx.quality`) sin dejar de animarse; el acuario omite los rayos de luz. No se incluyó un nivel «Auto» (bajar solo de nivel): habría que decidir con medidas ruidosas de una TV real y se prefirió dejarlo manual.
+**Todos los niveles usan la misma rejilla de 192 columnas**: los widgets colocan sus textos pensando en ella, y una rejilla más gruesa los hacía solaparse (Cuenta regresiva, Cotizaciones, Pronóstico). Un nivel ahorra trabajo con el aspecto del LED, los fotogramas y las partículas, nunca cambiando la rejilla. Las escenas de **Navidad** están dibujadas sobre una rejilla de diseño de 192x100; si la rejilla fuera menor se dibujan fuera de pantalla y se **reducen con un filtro de caja** (sin recortar nada, centradas). Los widgets pesados (fuegos artificiales, estrellas, acuario, chimenea, escenas de Navidad) reducen su número de partículas con el factor de calidad (`ctx.quality`) sin dejar de animarse; el acuario omite los rayos de luz. No se incluyó un nivel «Auto» (bajar solo de nivel): habría que decidir con medidas ruidosas de una TV real y se prefirió dejarlo manual.
 
 ### Cuenta regresiva: muchos eventos
 
