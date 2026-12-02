@@ -6,13 +6,14 @@
   'use strict';
   var E = g.ELM = g.ELM || {};
 
-  /* Performance levels. cols: LED columns across the screen (fewer = bigger LEDs = far fewer cells to draw);
+  /* Performance levels. cols: LED columns across the screen. It is 192 for every level on purpose: the widgets lay out their
+   * text for that grid, so a coarser one made them overlap. A level saves work through the LED look, fps and particles only;
    * fpsCap: highest frame rate a widget loop may use; style: LED look (0 round with glow, 1 round without glow, 2 flat squares);
    * quality: factor heavy widgets apply to particle counts (ctx.quality). */
   var LEVELS = {
     normal: { id: 'normal', label: 'Normal', cols: 192, fpsCap: 60, style: 0, quality: 1, description: 'Calidad completa: LEDs con brillo y todas las animaciones.' },
-    ahorro: { id: 'ahorro', label: 'Ahorro', cols: 128, fpsCap: 20, style: 1, quality: 0.6, description: 'LEDs más grandes y sin brillo, 20 fotogramas por segundo y menos partículas.' },
-    minimo: { id: 'minimo', label: 'Mínimo', cols: 96, fpsCap: 12, style: 2, quality: 0.3, description: 'LEDs cuadrados muy grandes, 12 fotogramas por segundo y partículas al mínimo.' }
+    ahorro: { id: 'ahorro', label: 'Ahorro', cols: 192, fpsCap: 20, style: 1, quality: 0.6, description: 'LEDs sin brillo, 20 fotogramas por segundo y menos partículas.' },
+    minimo: { id: 'minimo', label: 'Mínimo', cols: 192, fpsCap: 12, style: 2, quality: 0.3, description: 'LEDs cuadrados planos, 12 fotogramas por segundo y partículas al mínimo.' }
   };
   var ORDER = ['normal', 'ahorro', 'minimo'];
   function level(id) { return LEVELS[id] || LEVELS.normal; }
