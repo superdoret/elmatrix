@@ -1,20 +1,24 @@
-"""Multi-day forecast (Open-Meteo geocoding + daily forecast) with weather icons."""
+"""Multi-day forecast (Open-Meteo daily forecast) with weather icons, one page per city.
+
+Cities come from the panel city picker as "Label|lat|lon" (see places.py); plain
+names saved before the picker are geocoded once and cached.
+"""
 import os
-import urllib.parse
 
 from PIL import Image
 
 import net
 import paths
-from widget_base import Widget, run_widget, ascii_fold, WHITE, CYAN, YELLOW
+import places
+from widget_base import Widget, run_widget, ascii_fold, page_plan, YELLOW
 
-GEOCODE = "https://geocoding-api.open-meteo.com/v1/search?name=%s&count=1"
 FORECAST = ("https://api.open-meteo.com/v1/forecast?latitude=%s&longitude=%s"
             "&daily=weather_code,temperature_2m_max,temperature_2m_min"
             "&timezone=auto&forecast_days=%d")
-GEO_CACHE = 7 * 86400
 FORECAST_CACHE = 1800
 ICON_SIZE = 15
+TITLE_SECONDS = 1.5
+MIN_PAGE = 5.0
 FALLBACK_ICON = "NONE"
 
 # WMO weather interpretation codes -> icon file names in assets/img/weather (without .PNG)
@@ -38,17 +42,6 @@ def icon_for_code(code):
         return WMO_ICONS.get(int(code), FALLBACK_ICON)
     except (TypeError, ValueError):
         return FALLBACK_ICON
-
-
-def parse_geocode(data):
-    """-> (name, lat, lon) or None."""
-    results = data.get("results") if isinstance(data, dict) else None
-    if not results or not isinstance(results[0], dict):
-        return None
-    r = results[0]
-    if not isinstance(r.get("latitude"), (int, float)) or not isinstance(r.get("longitude"), (int, float)):
-        return None
-    return str(r.get("name") or ""), float(r["latitude"]), float(r["longitude"])
 
 
 def parse_daily(data, days):
@@ -82,58 +75,69 @@ def load_icon(name):
     return image.convert("RGB")
 
 
+def fetch_city(item, days):
+    """-> {'label', 'days'} or {'label', 'error'}. Raises net.NetError offline."""
+    where = places.locate(item)
+    if where is None:
+        return {"label": (places.parse_geo_item(item) or (item,))[0], "error": "No encontrada"}
+    label, lat, lon = where
+    daily = parse_daily(net.get_json(FORECAST % (lat, lon, days), cache_seconds=FORECAST_CACHE), days)
+    if not daily:
+        return {"label": label, "error": "Sin datos"}
+    return {"label": label, "days": daily}
+
+
 class Forecast(Widget):
     widget_id = "forecast"
 
-    def fetch(self, cfg):
-        city = cfg["city"].strip()
-        geo = parse_geocode(net.get_json(GEOCODE % urllib.parse.quote(city),
-                                         cache_seconds=GEO_CACHE))
-        if geo is None:
-            return None, []
-        _, lat, lon = geo
-        days = int(cfg["days"])
-        data = net.get_json(FORECAST % (lat, lon, days), cache_seconds=FORECAST_CACHE)
-        return geo[0], parse_daily(data, days)
+    def fetch_pages(self, items, days):
+        pages, offline = [], 0
+        for item in items:
+            try:
+                pages.append(fetch_city(item, days))
+            except net.NetError as ex:
+                print("forecast: %s" % ex)
+                offline += 1
+        return pages, offline
 
     def render(self):
         cfg = self.cfg()
-        if not cfg["city"].strip():
-            self.show_message(["Sin ciudad"], seconds=3)
+        if not cfg["city"]:
+            self.show_message(["Sin ciudades"], seconds=3)
             return
-        try:
-            name, days = self.fetch(cfg)
-        except net.NetError as ex:
-            print("forecast: %s" % ex)
-            self.show_message(["Sin conexion"], seconds=max(2, min(4, self.remaining())))
+        pages, offline = self.fetch_pages(cfg["city"], int(cfg["days"]))
+        if not pages:
+            self.show_message(["Sin conexion"] if offline else ["Sin datos"],
+                              seconds=max(2, min(4, self.remaining())))
             return
-        if name is None:
-            self.show_message(["Ciudad no", "encontrada"], seconds=3)
-            return
-        if not days:
-            self.show_message(["Sin datos"], seconds=3)
-            return
-        icons = [load_icon(icon_for_code(d["code"])) for d in days]
+        for page in pages:
+            page["icons"] = [load_icon(icon_for_code(d["code"])) for d in page.get("days", [])]
+        page_seconds, total = page_plan(len(pages), self.duration(), MIN_PAGE)
         font = self.load_font("5x8.bdf")
-        col_w = self.canvas.width // len(days)
         hot, cold = (255, 160, 60), (90, 170, 255)
-        # first second: city name, then the forecast for the rest of the time
-        title = ascii_fold(name)
 
         def draw(canvas, t):
-            if t < 1.5:
-                self.draw_text(canvas, font, self.fit_text(font, title, canvas.width - 2), YELLOW,
-                               top=12, align="center")
+            index = min(int(t / page_seconds), len(pages) - 1)
+            page = pages[index]
+            # the city name first, then its forecast for the rest of the page
+            if t - index * page_seconds < TITLE_SECONDS or "error" in page:
+                title = self.fit_text(font, ascii_fold(page["label"]), canvas.width - 2)
+                self.draw_text(canvas, font, title, YELLOW, top=8 if "error" in page else 12,
+                               align="center")
+                if "error" in page:
+                    self.draw_text(canvas, font, page["error"], (240, 70, 70), top=18, align="center")
                 return
-            for i, day in enumerate(days):
+            col_w = canvas.width // len(page["days"])
+            for i, day in enumerate(page["days"]):
                 x0 = i * col_w
-                canvas.SetImage(icons[i], x0 + (col_w - icons[i].width) // 2, 0)
+                icon = page["icons"][i]
+                canvas.SetImage(icon, x0 + (col_w - icon.width) // 2, 0)
                 self.draw_text(canvas, font, fmt_temp(day["tmax"]), hot, x=x0, top=16,
                                align="center", width=col_w)
                 self.draw_text(canvas, font, fmt_temp(day["tmin"]), cold, x=x0, top=24,
                                align="center", width=col_w)
 
-        self.play(max(2.0, self.remaining()), draw, fps=2)
+        self.play(total, draw, fps=2)  # every city gets its page, even past the duration
 
 
 if __name__ == "__main__":

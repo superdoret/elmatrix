@@ -18,7 +18,7 @@ class Base(object):
         self.parser.add_argument("-p", "--led-pwm-bits", action="store", help="Bits used for PWM. Something between 1..11. Default: 11", default=11, type=int)
         self.parser.add_argument("-b", "--led-brightness", action="store", help="Sets brightness level. Default: 100. Range: 1..100", default=100, type=int)
         self.parser.add_argument("-m", "--led-gpio-mapping", help="Hardware Mapping: regular, adafruit-hat, adafruit-hat-pwm" , choices=['regular', 'regular-pi1', 'adafruit-hat', 'adafruit-hat-pwm'], type=str)
-        self.parser.add_argument("--led-scan-mode", action="store", help="Progressive or interlaced scan. 0 Progressive, 1 Interlaced (default)", default=1, choices=range(2), type=int)
+        self.parser.add_argument("--led-scan-mode", action="store", help="Progressive or interlaced scan. 0 Progressive, 1 Interlaced. Default: the library's build default", default=None, choices=range(2), type=int)
         self.parser.add_argument("--led-pwm-lsb-nanoseconds", action="store", help="Base time-unit for the on-time in the lowest significant bit in nanoseconds. Default: 130", default=130, type=int)
         self.parser.add_argument("--led-show-refresh", action="store_true", help="Shows the current refresh rate of the LED panel")
         self.parser.add_argument("--led-slowdown-gpio", action="store", help="Slow down writing to GPIO. Range: 0..4. Default: 1", default=1, type=int)
@@ -39,9 +39,7 @@ class Base(object):
     def run(self):
         print("Running")
 
-    async def process(self):
-        self.args = self.parser.parse_args()
-
+    def build_options(self):
         options = RGBMatrixOptions()
 
         if self.args.led_gpio_mapping != None:
@@ -69,7 +67,13 @@ class Base(object):
           options.disable_hardware_pulsing = True
         if not self.args.drop_privileges:
           options.drop_privileges=False
+        if self.args.led_scan_mode is not None:
+            options.scan_mode = self.args.led_scan_mode
+        return options
 
+    async def process(self):
+        self.args = self.parser.parse_args()
+        options = self.build_options()
         self.matrix = RGBMatrix(options = options)
 
         try:

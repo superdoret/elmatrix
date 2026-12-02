@@ -1174,21 +1174,68 @@ class TetrisChar():
         return  mycanvas, rcanv, ret
 
 
+NARROW_CHARS = ' :'
+
+
+def layout(xpos, text):
+    """Return [(char, x)] with the block x of each drawn char.
+
+    ' ' and ':' advance half a cell, so "HH:MM" keeps the "HH MM" width
+    (fits 64 px at scale 2). ':' is drawn in that half-cell gap, centered
+    between the origins of its neighbours: its glyph (blocks 2..3 of a
+    6-block cell) then sits in the middle of the free columns.
+    """
+    cell = CHAR_WIDTH + CHAR_KERNING
+    placed = []
+    index = 0.0
+    for ch in text:
+        if ch in NARROW_CHARS:
+            if ch == ':':
+                left = xpos + int(cell * (index - 1))
+                right = xpos + int(cell * (index + 0.5))
+                placed.append((ch, (left + right) // 2))
+            index += 0.5
+            continue
+        placed.append((ch, xpos + int(cell * index)))
+        index += 1.0
+    return placed
+
+
+def colon_visible(now):
+    """The clock colon blinks once per second: lit during the first half."""
+    return (now % 1.0) < 0.5
+
+
+def _colon_block_columns():
+    """Block columns (relative to the char origin) of the ':' glyph.
+
+    The glyph (a58) is made only of 2x2 squares (shape 0), so each piece covers x..x+1.
+    """
+    return {x + dx for _shape, _color, x, _y, _rot in get_tetris_char(':') for dx in (0, 1)}
+
+
+def blink_colon(frame, xpos, text, px_scale, on):
+    """Return `frame` (H x W x 3) with the ':' of `text` cleared when `on` is False."""
+    if on:
+        return frame
+    out = frame.copy()
+    for ch, x in layout(xpos, text):
+        if ch == ':':
+            for c in _colon_block_columns():
+                out[:, (x + c) * px_scale:(x + c + 1) * px_scale] = 0
+    return out
+
+
 class TetrisString():
     def __init__(self, xpos, ypos, str):
         self.xpos = xpos
         self.ypos = ypos
         self.scale = scale
         self.string = []
-        index = 0.0
-        for ascii in str:
-            if ascii == ' ':
-                index += 0.5
-                continue
-            A = TetrisChar(xpos + int((CHAR_WIDTH + CHAR_KERNING)*index), ypos, scale)
+        for ascii, x in layout(xpos, str):
+            A = TetrisChar(x, ypos, scale)
             A.set_char(ascii)
             self.string.append(A)
-            index += 1.0
     def animate(self, matrix, led_buffer):
         global canvas
         tcanv = canvas.copy()

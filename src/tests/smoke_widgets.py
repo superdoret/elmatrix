@@ -34,6 +34,8 @@ import rgbmatrix  # noqa: E402
 BASE_ARGS = ["--led-cols=64", "--led-gpio-mapping=adafruit-hat", "--led-brightness=100"]
 EXTRA_ARGS = {"notifications": ["--message=Hola desde el smoke test, mensaje largo para scroll",
                                 "--color=#00ff88", "--seconds=3"]}
+# Per-widget settings for the run (news: an unreachable NAS exercises the offline message).
+EXTRA_CFG = {"news": {"nas_url": "http://127.0.0.1:9"}}
 DURATION = 3
 
 
@@ -45,20 +47,27 @@ def lit_pixels():
     return sum(1 for i in range(0, len(data), 3) if data[i] or data[i + 1] or data[i + 2])
 
 
+def catalog_min_duration(widget):
+    f = next(f for f in widget.settings if f.key == "duration")
+    return int(f.min or 0)
+
+
 def run_one(widget):
     net_stats = {"ok": 0, "fail": 0}
-    real_get = net.get_json
+    real_get, real_get_text = net.get_json, net.get_text
 
-    def counting_get(*args, **kwargs):
-        try:
-            result = real_get(*args, **kwargs)
-        except net.NetError:
-            net_stats["fail"] += 1
-            raise
-        net_stats["ok"] += 1
-        return result
+    def counting(real):
+        def wrapper(*args, **kwargs):
+            try:
+                result = real(*args, **kwargs)
+            except net.NetError:
+                net_stats["fail"] += 1
+                raise
+            net_stats["ok"] += 1
+            return result
+        return wrapper
 
-    net.get_json = counting_get
+    net.get_json, net.get_text = counting(real_get), counting(real_get_text)
     samples = []
     stop = threading.Event()
 
@@ -68,8 +77,11 @@ def run_one(widget):
             time.sleep(0.2)
 
     error = None
+    cfg = dict(EXTRA_CFG.get(widget.id, {}))
     if any(f.key == "duration" for f in widget.settings):
-        settings.set_widget_cfg(widget.id, {"duration": DURATION})
+        cfg["duration"] = max(DURATION, catalog_min_duration(widget))
+    if cfg:
+        settings.set_widget_cfg(widget.id, cfg)
     sys.argv = [widget.module] + BASE_ARGS + EXTRA_ARGS.get(widget.id, [])
     thread = threading.Thread(target=sampler, daemon=True)
     thread.start()
@@ -86,7 +98,7 @@ def run_one(widget):
         took = time.monotonic() - started
         stop.set()
         thread.join()
-        net.get_json = real_get
+        net.get_json, net.get_text = real_get, real_get_text
     if not widget.uses_network:
         mode = "n/a"
     elif net_stats["fail"] and not net_stats["ok"]:

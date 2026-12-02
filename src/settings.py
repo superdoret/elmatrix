@@ -18,7 +18,13 @@ import time
 
 import catalog
 import paths
+import places
 from catalog import Field
+
+try:
+    from zoneinfo import ZoneInfo
+except ImportError:  # Python < 3.9 is not supported
+    ZoneInfo = None
 
 MAX_TEXT = 200
 MAX_LIST_ITEMS = 50
@@ -28,6 +34,26 @@ GLOBAL_FIELDS = (
           "Tiempo de espera entre un widget y el siguiente.", min=0, max=300, step=1),
     Field("brightness", "Brillo", "number", 30,
           "Solo en el panel real; el simulador siempre usa 100.", min=1, max=100, step=1),
+    Field("gpio_slowdown", "Ralentizar GPIO (0 a 4)", "number", 1,
+          "Solo en el panel real. Un valor más bajo da más refresco y menos parpadeo en una Pi lenta "
+          "(Pi Zero: 0 o 1). Súbelo solo si el panel muestra basura o píxeles fantasma. "
+          "Se aplica desde el próximo widget.", min=0, max=4, step=1),
+    Field("pwm_bits", "Bits de color PWM (1 a 11)", "number", 7,
+          "Solo en el panel real. Menos bits dan más refresco y menos líneas parpadeando, "
+          "pero menos niveles de color (7 se ve bien; en una Pi Zero prueba 5 o 6). "
+          "Se aplica desde el próximo widget.", min=1, max=11, step=1),
+    Field("panel_type", "Tipo de chip del panel", "select", "",
+          "Solo en el panel real. Tipo de chip del panel. Probá FM6126A si ves destellos o líneas "
+          "fuertes aunque bajes el brillo. Se aplica desde el próximo widget.",
+          options=({"value": "", "label": "Normal"},
+                   {"value": "FM6126A", "label": "FM6126A"})),
+    Field("row_addr_type", "Direccionamiento de filas", "select", 0,
+          "Solo en el panel real. Cámbialo solo si las líneas aparecen en lugares equivocados o "
+          "duplicadas. Se aplica desde el próximo widget.",
+          options=({"value": 0, "label": "Normal"},
+                   {"value": 1, "label": "AB"},
+                   {"value": 2, "label": "Fila directa"},
+                   {"value": 3, "label": "ABC"})),
     Field("order", "Orden", "select", "shuffle",
           "Cómo se eligen los widgets de la rotación.",
           options=({"value": "shuffle", "label": "Aleatorio"},
@@ -103,6 +129,13 @@ def _coerce(f, value):
                     and str(value) == str(opt["value"]):
                 return opt["value"]
         raise err("opción no válida")
+    if t == "places":
+        items = _coerce(_as_list(f), value)
+        for item in items:
+            problem = _place_problem(f.source, item)
+            if problem:
+                raise err("%s (%s)" % (problem, item))
+        return items
     if t == "list":
         if isinstance(value, str):
             value = value.splitlines()
@@ -128,8 +161,42 @@ def _coerce(f, value):
     raise err("tipo de campo desconocido: %s" % t)
 
 
+def _as_list(f):
+    return Field(f.key, f.label, "list", f.default)
+
+
+def _zone_exists(zone):
+    if ZoneInfo is None:
+        return True  # cannot check; the world clock shows "ERR" for bad zones
+    try:
+        ZoneInfo(zone)
+        return True
+    except Exception:  # unknown zone, bad key, missing tz database...
+        return False
+
+
+def _place_problem(source, item):
+    """Why a picker item is invalid ('' when it is fine)."""
+    if source == "geo":
+        return "" if places.parse_geo_item(item) is not None else "lugar no válido"
+    if source == "tz":
+        zone = item.split("|", 1)[1].strip() if "|" in item else item
+        return "" if zone and _zone_exists(zone) else "zona horaria desconocida"
+    return "origen de lugares desconocido"
+
+
 def coerce(f, value, strict=True):
-    """Validate/convert one value. strict=False falls back to the default."""
+    """Validate/convert one value. strict=False falls back to the default.
+
+    Stored "places" lists (strict=False) keep their valid items instead of
+    losing the whole list to one bad entry.
+    """
+    if f.type == "places" and not strict:
+        try:
+            items = _coerce(_as_list(f), value)
+        except SettingsError:
+            return _default(f)
+        return [item for item in items if not _place_problem(f.source, item)]
     try:
         return _coerce(f, value)
     except SettingsError:

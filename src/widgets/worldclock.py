@@ -1,7 +1,7 @@
 """Current time in several time zones (zoneinfo; `Label|Zone` per line)."""
 from datetime import datetime, timezone
 
-from widget_base import Widget, run_widget, ascii_fold, WHITE, YELLOW, RED, CYAN
+from widget_base import Widget, run_widget, ascii_fold, page_plan, WHITE, YELLOW, RED, CYAN
 
 try:
     from zoneinfo import ZoneInfo
@@ -9,6 +9,7 @@ except ImportError:  # Python < 3.9 is not supported
     ZoneInfo = None
 
 PER_PAGE = 4
+MIN_PAGE = 3.0
 
 
 def parse_zones(lines):
@@ -48,6 +49,11 @@ def paginate(items, per_page=PER_PAGE):
     return [items[i:i + per_page] for i in range(0, len(items), per_page)]
 
 
+def visit_plan(page_count, duration):
+    """-> (seconds per page, visit seconds): every page of cities is shown, even past the duration."""
+    return page_plan(page_count, duration, MIN_PAGE)
+
+
 class WorldClock(Widget):
     widget_id = "worldclock"
 
@@ -58,12 +64,12 @@ class WorldClock(Widget):
             self.show_message(["Sin zonas", "configuradas"], color=YELLOW, seconds=3)
             return
         pages = paginate(zones)
-        page_seconds = max(3.0, self.duration() / len(pages))
+        page_seconds, total = visit_plan(len(pages), self.duration())
         font = self.load_font("5x8.bdf")
         h24 = cfg["format24h"]
 
         def draw(canvas, t):
-            page = pages[int(t / page_seconds) % len(pages)]
+            page = pages[min(int(t / page_seconds), len(pages) - 1)]
             now = datetime.now(timezone.utc)
             lh = font.height
             top0 = (canvas.height - lh * len(page)) // 2
@@ -82,7 +88,7 @@ class WorldClock(Widget):
                 self.draw_text(canvas, font, text, WHITE, top=top, align="right",
                                width=canvas.width - 1)
 
-        self.play(max(1.0, self.remaining()), draw, fps=2)
+        self.play(total, draw, fps=2)
 
 
 if __name__ == "__main__":

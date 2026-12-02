@@ -15,8 +15,8 @@ src/
 ├── catalog.py       # catálogo de widgets y esquema de sus ajustes
 ├── settings.py      # ajustes guardados en data/settings.json
 ├── widget_base.py   # base de los widgets nuevos        net.py   # HTTP con caché y modo offline
-├── text.py  weather.py  commands.py  images.py  tetris.py  positive-phrases.py   # widgets originales
-├── widgets/         # widgets nuevos (rates, sysinfo, sports, worldclock, countdown, forecast, notify, pixelart)
+├── text.py  commands.py  images.py  tetris.py  positive-phrases.py   # widgets originales
+├── widgets/         # widgets nuevos (rates, sysinfo, sports, worldclock, countdown, forecast, notify, pixelart, news)
 ├── webpanel/        # server.py (API, solo stdlib) e index.html (panel, sin CDN)
 ├── tests/           # tests unitarios y smoke
 ├── data/            # ajustes y caché en tiempo de ejecución (gitignored)
@@ -101,21 +101,36 @@ Invoke-RestMethod -Method Post -Uri http://localhost:8080/api/notify -Credential
 | Frases positivas | Frases con efectos de color | - | No |
 | Palabra | Palabra aleatoria deslizándose | - | No |
 | Reloj | Palabra aleatoria con la hora | - | No |
-| Clima | Temperatura actual de una ciudad | ciudad (vacía = al azar) | Sí |
+| Clima actual | El tiempo de ahora (temperatura e icono) en tus ciudades, una por página | ciudades (buscador; vacía = al azar), duración | Sí |
 | Comandos | Comandos de terminal parpadeando | - | No |
 | Imágenes | GIF animado al azar | duración | No |
-| Tetris | Tetris jugando solo | - | No |
+| Tetris | Reloj con la hora (HH:MM) formada por piezas de Tetris que caen | - | No |
 | Cotizaciones | Cripto (CoinGecko) y dólar ARS (dolarapi.com) | monedas, referencia USD/EUR, dólar y tipo, duración | Sí |
 | Sistema | CPU, temperatura, RAM, disco y ping | qué mostrar, host de ping, duración | No (el ping es opcional) |
 | Deportes | Último resultado y próximo partido (TheSportsDB) | equipo, clave de API, duración | Sí |
-| Reloj mundial | Hora en varias ciudades | zonas `Etiqueta\|Zona`, 24 h, duración | No |
+| Reloj mundial | Hora en varias ciudades | ciudades (buscador sin internet), 24 h, duración | No |
 | Cuenta regresiva | Días hasta tus fechas | eventos `Nombre\|AAAA-MM-DD`, mostrar pasados, duración | No |
-| Pronóstico | Próximos 2 o 3 días (Open-Meteo) | ciudad, días, duración | Sí |
+| Pronóstico de varios días | Máximas y mínimas de los próximos 2 o 3 días (Open-Meteo), una ciudad por página | ciudades (buscador), días, duración | Sí |
 | Notificaciones | Mensajes enviados por API/panel; no entra en la rotación | color, segundos y cola máxima por defecto | No |
 | Pixel art | Escena día/noche o Snake solo | estilo, mostrar hora, duración | No |
+| Noticias | Titulares de Google Noticias por tema, en marquesina; desactivado por defecto | URL del NAS (obligatoria, p. ej. `http://<IP-del-NAS>:8099`), temas `Etiqueta\|búsqueda\|país` (ES o AR), titulares por tema, duración | Sí (vía el NAS) |
+| Navidad | Escenas navideñas animadas (árbol, muñeco de nieve, pueblo nevado, trineo de Papá Noel) con fundido entre ellas | segundos por escena, duración | No |
 
 Sin internet, los widgets que lo usan muestran "Sin conexion" (o datos en caché) y el resto sigue funcionando.
+
+**Elegir ciudades**: Clima actual, Pronóstico de varios días y Reloj mundial usan un buscador en el panel web: escribe el nombre, elige
+una sugerencia y se añade a la lista (puedes reordenarla o quitar ciudades). El Reloj mundial busca en una lista
+de ciudades incluida en la app (no necesita internet) y guarda su zona horaria; Clima y Pronóstico buscan con
+Open-Meteo y guardan las coordenadas. Clima actual muestra el tiempo de ahora; Pronóstico, los próximos días. Las ciudades escritas a mano antes de existir el buscador siguen funcionando
+(se buscan por nombre). Con varias ciudades, cada una tiene su página; si no caben en la duración, la visita se
+alarga para mostrarlas todas.
 Ninguno necesita claves de API.
+
+**Noticias** lee el RSS de Google Noticias a través del proxy `/news/rss` del NAS (el mismo que usa la app de
+la TV, ver `webos/nas/nginx.conf`); cada feed se pide como mucho cada 15 minutos. Si el NAS no responde muestra
+"Sin conexion", y si no hay URL configurada pide configurarla: en el panel web, la tarjeta de Noticias muestra
+"Falta configurar: URL del NAS" (pulsa la etiqueta o **Configurar** y rellena **URL del NAS**, la misma dirección que
+usa la TV en Ajustes → Servidor NAS). Cada visita sigue con el titular siguiente.
 
 Los ajustes se guardan en `src/data/settings.json` (ignorado por git; carpeta configurable con `ELMATRIX_DATA_DIR`).
 
@@ -123,7 +138,7 @@ Los ajustes se guardan en `src/data/settings.json` (ignorado por git; carpeta co
 
 ## Instalación
 
-> Dependencias (`requirements.txt`): `python-weather`, `pillow`, `numpy`, `psutil`, `tzdata` (más `cython`/`setuptools` para compilar en la Raspberry).
+> Dependencias (`requirements.txt`): `pillow`, `numpy`, `psutil`, `tzdata` (más `cython`/`setuptools` para compilar en la Raspberry).
 
 ### Ubuntu (simulador)
 
@@ -231,7 +246,7 @@ Los argumentos desconocidos se pasan a cada widget. El brillo se ajusta en el pa
 | Síntoma | Causa / solución |
 |---|---|
 | `No module named 'rgbmatrix.core'` | Falta `make build` (solo en Raspberry); en PC usá `simulator/run.py`. |
-| `No module named 'PIL'` / `python_weather` / `numpy` / `psutil` / `zoneinfo` | Faltan dependencias: `make deps` (o el `pip install` de tu sistema). |
+| `No module named 'PIL'` / `numpy` / `psutil` / `zoneinfo` | Faltan dependencias: `make deps` (o el `pip install` de tu sistema). |
 | `No module named 'tkinter'` | Ubuntu: `sudo apt install python3-tk`; macOS: `brew install python-tk`. |
 | No abre el panel web | Puerto ocupado: usá `--web-port`. |
 | `401` al guardar | La sesión caducó o se reinició la app: volvé a ingresar en `/login`. |
@@ -240,5 +255,18 @@ Los argumentos desconocidos se pasan a cada widget. El brillo se ajusta en el pa
 | Vista previa "solo disponible en el simulador" | Es lo esperado en la Raspberry. |
 | Un widget muestra "Sin conexion" | Sin internet o el servicio externo no responde; reintenta solo. |
 | `CERTIFICATE_VERIFY_FAILED` (macOS, python.org) | Ejecutá "Install Certificates.command". |
-| Parpadeo en el panel | Subir `--led-slowdown-gpio` o agregar `--led-no-hardware-pulse`. |
+| Parpadeo en el panel | Ver la sección "Si el panel parpadea o se ven líneas". |
 | Colores cambiados | Probar `--led-rgb-sequence=RBG` (u otro orden). |
+
+### Si el panel parpadea o se ven líneas
+
+En una Raspberry Pi lenta (sobre todo la Pi Zero, de un solo núcleo) el refresco cae y se ven líneas horizontales parpadeando. Se ajusta desde el panel web, en los ajustes globales, y se aplica desde el siguiente widget, sin reiniciar:
+
+- **Ralentizar GPIO** (0 a 4, por defecto 1): un valor más bajo da más refresco. Súbelo solo si el panel muestra basura o píxeles fantasma. En una Pi Zero usa 0 o 1.
+- **Bits de color PWM** (1 a 11, por defecto 7): menos bits dan más refresco y menos parpadeo, a costa de menos niveles de color. En una Pi Zero prueba 5 o 6.
+- **Tipo de chip del panel** (Normal o FM6126A, por defecto Normal): muchos paneles chinos usan el chip FM6126A y, sin esta opción, muestran destellos o líneas fuertes aunque bajes el brillo.
+- **Direccionamiento de filas** (Normal, AB, Fila directa o ABC, por defecto Normal): cámbialo solo si las líneas aparecen en lugares equivocados o duplicadas.
+
+Orden recomendado para probar: primero apaga el audio (ver abajo), después prueba el tipo de chip FM6126A y, solo si siguen las líneas, el direccionamiento de filas. Cada cambio se aplica desde el siguiente widget.
+
+Además, el audio de la Pi debe estar apagado, porque usa el mismo hardware que el panel: en `/boot/config.txt` (o `/boot/firmware/config.txt`) pon `dtparam=audio=off` y crea `/etc/modprobe.d/blacklist-rgb-matrix.conf` con `blacklist snd_bcm2835`; luego reinicia la Pi. Para medir el refresco, pasa `--led-show-refresh` a `main.py`. Los argumentos que pases por línea de comandos tienen prioridad sobre estos ajustes.

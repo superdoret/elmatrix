@@ -52,6 +52,19 @@ def parse_color(value, default=WHITE):
     return default
 
 
+def page_plan(count, duration, min_page):
+    """-> (seconds per page, total seconds) so that all `count` pages are shown.
+
+    The duration is split evenly, but no page gets less than `min_page`; when
+    the pages do not fit, the visit grows instead of dropping the last ones.
+    """
+    duration = float(duration)
+    if count <= 0:
+        return duration, duration
+    page = max(float(min_page), duration / count)
+    return page, page * count
+
+
 class Widget(Base):
     widget_id = ""
 

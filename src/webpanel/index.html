@@ -211,6 +211,8 @@ section{margin-bottom:var(--s7)}
 .pillx .ic{width:14px;height:14px}
 .pillx.ok{color:var(--ok);border-color:color-mix(in srgb,var(--ok) 55%,transparent)}
 .pillx.warn{color:var(--warn);border-color:color-mix(in srgb,var(--warn) 55%,transparent)}
+button.pillx{cursor:pointer;font-family:inherit}
+.pillx[hidden]{display:none}
 .pillx.bad{color:var(--bad);border-color:color-mix(in srgb,var(--bad) 55%,transparent)}
 .pillx .t{color:var(--text)}
 .catdot{width:8px;height:8px;border-radius:50%;background:var(--c,var(--cat-default));flex:none}
@@ -338,6 +340,19 @@ input[type=range]:focus-visible{outline:3px solid var(--focus);outline-offset:0;
 .listempty{color:var(--muted);font-size:var(--t-sm);padding:var(--s3);border:1px dashed var(--line2);border-radius:var(--r2);text-align:center}
 .listed .btn,.field>.btn,.field>.seg{justify-self:start}
 @media (max-width:420px){.lrow{grid-template-columns:minmax(0,1fr) auto auto auto;gap:4px}.lrow .iconbtn{width:36px}}
+.picker{position:relative;display:grid;gap:var(--s2)}
+.picked{display:grid;gap:6px;margin:0;padding:0;list-style:none}
+.picked li{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;gap:6px;align-items:center;padding:6px 6px 6px var(--s3);background:var(--surface2);border:1px solid var(--line);border-radius:var(--r2)}
+.picked .pname{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.picked .pmeta{display:block;color:var(--muted);font-size:var(--t-sm);font-weight:400;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.picked .iconbtn{width:40px;height:40px;background:var(--surface)}
+.picked .iconbtn:disabled{opacity:.35;cursor:not-allowed}
+.suggest{position:absolute;left:0;right:0;top:100%;z-index:5;margin:4px 0 0;padding:4px;list-style:none;background:var(--surface);border:1px solid var(--line2);border-radius:var(--r2);box-shadow:0 10px 30px rgba(0,0,0,.35);max-height:260px;overflow:auto}
+.suggest li{padding:8px var(--s3);border-radius:var(--r1);cursor:pointer}
+.suggest li[aria-selected=true],.suggest li:hover{background:var(--accent-soft)}
+.suggest li.note{cursor:default;color:var(--muted);background:none}
+.suggest .pmeta{display:block;color:var(--muted);font-size:var(--t-sm)}
+.searchbox{position:relative}
 
 .statusline{display:inline-flex;align-items:center;gap:var(--s2);font-size:var(--t-sm);min-height:24px;color:var(--muted)}
 .statusline.dirty{color:var(--warn)}.statusline.ok{color:var(--ok)}.statusline.bad{color:var(--bad)}
@@ -1174,7 +1189,7 @@ footer.foot{border-top:1px solid var(--line);color:var(--muted);font-size:var(--
     return m[1] === "segundos" ? "s" : m[1];
   }
   function plainLabel(f) { return (f.label || f.key).replace(/\s*\([^)]*\)\s*$/, ""); }
-  var PLACEHOLDERS = { assets: "bitcoin", zones: "Etiqueta|Zona (Europe/Madrid)", events: "Nombre|AAAA-MM-DD" };
+  var PLACEHOLDERS = { assets: "bitcoin", events: "Nombre|AAAA-MM-DD" };
 
   function stepDecimals(step) {
     var s = String(step), i = s.indexOf(".");
@@ -1205,7 +1220,8 @@ footer.foot{border-top:1px solid var(--line);color:var(--muted);font-size:var(--
     var type = f.type;
     var head = function (labelFor) {
       var kids = [el("label", { "class": "lbl", "for": labelFor, text: opts.slider || type === "number" ? plainLabel(f) : f.label })];
-      if (f.key === "brightness") { kids.push(el("span", { "class": "badge-real", text: "Solo panel real" })); }
+      if (f.key === "brightness" || f.key === "gpio_slowdown" || f.key === "pwm_bits" || f.key === "panel_type" || f.key === "row_addr_type") { kids.push(el("span", { "class": "badge-real", text: "Solo panel real" })); }
+      if (f.required) { kids.push(el("span", { "class": "badge-real", text: "Obligatorio" })); }
       return el("div", { "class": "field-head" }, kids);
     };
 
@@ -1302,6 +1318,87 @@ footer.foot{border-top:1px solid var(--line);color:var(--muted);font-size:var(--
         ctl.set = function (v) { sel.value = String(v); };
         ctl.focus = function () { sel.focus(); };
       }
+    } else if (type === "places") {
+      // City picker: type -> suggestions from /api/places -> click to add -> chosen list.
+      // Values are opaque strings ("Label|Zone" or "Label|lat|lon"); the first part is the name.
+      var chosen = [];
+      var listEl = el("ul", { "class": "picked", id: id, "aria-labelledby": id + "-l", "aria-describedby": describedBy });
+      var noneEl = el("p", { "class": "listempty", text: f.source === "geo" ? "Sin ciudades elegidas." : "Sin ciudades. Busca y añade la primera." });
+      var sid = id + "-s";
+      var search = el("input", { type: "search", "class": "input", autocomplete: "off", spellcheck: "false", role: "combobox",
+        "aria-autocomplete": "list", "aria-expanded": "false", "aria-controls": sid, "aria-label": "Buscar ciudad para " + plainLabel(f),
+        placeholder: "Escribe una ciudad, por ejemplo Castellón" });
+      var sugEl = el("ul", { "class": "suggest", id: sid, role: "listbox", hidden: "" });
+      var results = [], active = -1, timer = null, seq = 0;
+      var describe = function (v) {
+        var parts = String(v).split("|");
+        if (f.source === "tz") { return { name: parts[0], meta: parts.length > 1 ? parts[1].replace(/_/g, " ") : "" }; }
+        if (parts.length === 3) { return { name: parts[0], meta: Number(parts[1]).toFixed(2) + ", " + Number(parts[2]).toFixed(2) }; }
+        return { name: parts[0], meta: "Se buscará por nombre" };
+      };
+      var paintChosen = function () {
+        clear(listEl);
+        chosen.forEach(function (v, i) {
+          var d = describe(v);
+          var up = el("button", { type: "button", "class": "iconbtn", "aria-label": "Subir " + d.name }, [icon("up")]);
+          var down = el("button", { type: "button", "class": "iconbtn", "aria-label": "Bajar " + d.name }, [icon("down")]);
+          var rm = el("button", { type: "button", "class": "iconbtn", "aria-label": "Quitar " + d.name }, [icon("x")]);
+          up.disabled = i === 0;
+          down.disabled = i === chosen.length - 1;
+          var move = function (to) { chosen.splice(to, 0, chosen.splice(i, 1)[0]); paintChosen(); changed(); };
+          up.addEventListener("click", function () { move(i - 1); });
+          down.addEventListener("click", function () { move(i + 1); });
+          rm.addEventListener("click", function () { chosen.splice(i, 1); paintChosen(); changed(); search.focus(); });
+          listEl.appendChild(el("li", {}, [el("span", { "class": "pname", text: d.name }, [el("span", { "class": "pmeta", text: d.meta })]), up, down, rm]));
+        });
+        noneEl.hidden = chosen.length > 0;
+      };
+      var closeSug = function () { sugEl.hidden = true; search.setAttribute("aria-expanded", "false"); search.removeAttribute("aria-activedescendant"); active = -1; };
+      var note = function (text) { clear(sugEl); sugEl.appendChild(el("li", { "class": "note", text: text })); sugEl.hidden = false; search.setAttribute("aria-expanded", "true"); };
+      var pick = function (r) {
+        if (chosen.indexOf(r.value) < 0) { chosen.push(r.value); paintChosen(); changed(); }
+        else { toast(r.name + " ya está en la lista", "info"); }
+        search.value = ""; closeSug(); search.focus();
+      };
+      var setActive = function (i) {
+        active = i;
+        Array.prototype.forEach.call(sugEl.children, function (li, j) { li.setAttribute("aria-selected", String(j === i)); });
+        if (i >= 0 && sugEl.children[i]) { search.setAttribute("aria-activedescendant", sugEl.children[i].id); sugEl.children[i].scrollIntoView({ block: "nearest" }); }
+      };
+      var showResults = function (list) {
+        results = list; clear(sugEl); active = -1;
+        if (!list.length) { note("Sin resultados. Prueba con otro nombre."); return; }
+        list.forEach(function (r, i) {
+          var li = el("li", { role: "option", id: sid + "-" + i, "aria-selected": "false" }, [el("span", { text: r.name }), el("span", { "class": "pmeta", text: r.label + (r.tz ? " · " + r.tz.replace(/_/g, " ") : "") })]);
+          li.addEventListener("mousedown", function (e) { e.preventDefault(); pick(r); });
+          sugEl.appendChild(li);
+        });
+        sugEl.hidden = false; search.setAttribute("aria-expanded", "true");
+      };
+      var runSearch = function () {
+        var q = search.value.trim(), mine = ++seq;
+        if (q.length < 2) { closeSug(); return; }
+        note("Buscando…");
+        api("GET", "/api/places?source=" + encodeURIComponent(f.source) + "&q=" + encodeURIComponent(q)).then(function (d) {
+          if (mine === seq) { showResults((d && d.results) || []); }
+        }, function (err) { if (mine === seq) { note(err.message); } });
+      };
+      search.addEventListener("input", function () { clearTimeout(timer); timer = setTimeout(runSearch, f.source === "geo" ? 350 : 120); });
+      search.addEventListener("keydown", function (e) {
+        var open = !sugEl.hidden && results.length;
+        if (e.key === "ArrowDown" && open) { e.preventDefault(); setActive(Math.min(results.length - 1, active + 1)); }
+        else if (e.key === "ArrowUp" && open) { e.preventDefault(); setActive(Math.max(0, active - 1)); }
+        else if (e.key === "Enter") { e.preventDefault(); if (open) { pick(results[Math.max(0, active)]); } }
+        else if (e.key === "Escape" && !sugEl.hidden) { e.preventDefault(); e.stopPropagation(); closeSug(); }
+      });
+      search.addEventListener("blur", function () { setTimeout(closeSug, 150); });
+      invalidTarget = search;
+      ctl.root = el("div", { "class": "field" }, [el("div", { "class": "field-head" }, [el("span", { "class": "lbl", id: id + "-l", text: f.label })]),
+        el("div", { "class": "picker" }, [listEl, noneEl, el("div", { "class": "searchbox" }, [search, sugEl])]), helpEl, errEl]);
+      ctl.get = function () { return chosen.slice(); };
+      ctl.set = function (v) { chosen = (v || []).slice(); paintChosen(); };
+      ctl.focus = function () { search.focus(); };
+      ctl.set(value);
     } else if (type === "list") {
       var rows = el("div", { "class": "listed", id: id, role: "list", "aria-labelledby": id + "-l", "aria-describedby": describedBy });
       var addBtn = el("button", { type: "button", "class": "btn" }, [icon("plus"), el("span", { text: "Añadir" })]);
@@ -1316,7 +1413,7 @@ footer.foot{border-top:1px solid var(--line);color:var(--muted);font-size:var(--
         listEmpty.hidden = rowEls.length > 0;
       };
       var addRow = function (val, focus, after) {
-        var inp = el("input", { type: "text", "class": "input", autocomplete: "off", spellcheck: "false", placeholder: PLACEHOLDERS[f.key] || "" });
+        var inp = el("input", { type: "text", "class": "input", autocomplete: "off", spellcheck: "false", placeholder: f.placeholder || PLACEHOLDERS[f.key] || "" });
         inp.value = val || "";
         var up = el("button", { type: "button", "class": "iconbtn", "aria-label": "Subir elemento" }, [icon("up")]);
         var down = el("button", { type: "button", "class": "iconbtn", "aria-label": "Bajar elemento" }, [icon("down")]);
@@ -1387,7 +1484,7 @@ footer.foot{border-top:1px solid var(--line);color:var(--muted);font-size:var(--
       ctl.focus = function () { hex.focus(); };
       ctl.validate = function () { return HEX.test(hex.value.trim()) ? "" : "Usa el formato #rrggbb, por ejemplo #ffb224."; };
     } else {
-      var tx = el("input", { type: "text", id: id, "class": "input", autocomplete: "off", "aria-describedby": describedBy });
+      var tx = el("input", { type: "text", id: id, "class": "input", autocomplete: "off", spellcheck: "false", placeholder: f.placeholder || "", "aria-describedby": describedBy });
       tx.value = value === null || value === undefined ? "" : value;
       tx.addEventListener("input", changed);
       invalidTarget = tx;
@@ -1491,6 +1588,8 @@ footer.foot{border-top:1px solid var(--line);color:var(--muted);font-size:var(--
         var w = findWidget(nw.id);
         if (!w) { return; }
         w.config = nw.config;
+        w.missing = nw.missing;
+        paintMissing(w);
         if (w.enabled !== nw.enabled) { setCardEnabled(w, nw.enabled); }
       });
       applyFilters();
@@ -1585,6 +1684,22 @@ footer.foot{border-top:1px solid var(--line);color:var(--muted);font-size:var(--
     });
   }
 
+  // "Falta configurar" pill: required settings still empty (server sends their labels in w.missing).
+  function missingBadge(w) {
+    var b = el("button", { type: "button", "class": "pillx warn missing-badge" }, [icon("alert"), el("span", { "class": "t" })]);
+    b.addEventListener("click", function () { openConfig(w.id); });
+    w._missingEl = b;
+    paintMissing(w);
+    return b;
+  }
+  function paintMissing(w) {
+    var b = w._missingEl, miss = w.missing || [];
+    if (!b) { return; }
+    b.hidden = !miss.length;
+    b.querySelector(".t").textContent = "Falta configurar: " + miss.join(", ");
+    b.setAttribute("aria-label", "Falta configurar " + miss.join(", ") + " en " + w.name + ". Abrir ajustes");
+  }
+
   function buildCard(w) {
     var cc = catClass(w.category);
     var card = el("article", { "class": "card " + cc + (w.enabled ? "" : " off"), "data-id": w.id });
@@ -1595,6 +1710,7 @@ footer.foot{border-top:1px solid var(--line);color:var(--muted);font-size:var(--
       el("span", { "class": "pillx" }, [el("span", { "class": "catdot" }), el("span", { "class": "t", text: w.category })]),
       w.uses_network ? el("span", { "class": "pillx", title: "Necesita conexión a internet" }, [icon("wifi"), el("span", { "class": "t", text: "Usa internet" })]) : null,
       !w.rotation ? el("span", { "class": "pillx" }, [icon("zap"), el("span", { "class": "t", text: "Solo por API" })]) : null,
+      missingBadge(w),
       el("span", { "class": "pillx ok run-badge", hidden: "" }, [el("span", { "class": "eq", "aria-hidden": "true" }, [el("i"), el("i"), el("i")]), el("span", { "class": "t", text: "En pantalla" })])
     ]);
     card.appendChild(el("div", { "class": "card-main" }, [el("h3", { text: w.name }), el("p", { text: w.description }), badges]));
@@ -1843,6 +1959,8 @@ footer.foot{border-top:1px solid var(--line);color:var(--muted);font-size:var(--
       var cfg = m.collect();
       api("PUT", "/api/widgets/" + encodeURIComponent(w.id), { config: cfg }).then(function (r) {
         w.config = r.config;
+        w.missing = r.missing;
+        paintMissing(w);
         m.reset(r.config);
         saveBtn.disabled = true;
         setStatus("ok", "Guardado");

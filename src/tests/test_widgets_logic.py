@@ -16,8 +16,10 @@ sys.path.insert(0, os.path.join(SRC, "simulator"))
 
 import net
 import paths
+import places
 import widget_base
-from widgets import countdown, forecast, notify, pixelart, rates, sports, sysinfo, worldclock
+from widgets import (countdown, forecast, navidad, news, notify, pixelart, rates, sports, sysinfo,
+                     weather, worldclock)
 
 
 class FakeResponse(object):
@@ -88,12 +90,41 @@ class NetTests(DataDirTestCase):
         with self.assertRaises(net.NetError):
             net.get_json(self.URL, opener=opener_failing(http_error))
 
+    def test_get_text_returns_body_and_caches_separately_from_json(self):
+        calls = []
+        text = net.get_text(self.URL, opener=opener_returning("<rss>ñ</rss>", calls))
+        self.assertEqual(text, "<rss>\u00f1</rss>")
+        self.assertIn("elmatrix", calls[0].get_header("User-agent"))
+        self.assertNotEqual(net._cache_file(self.URL), net._text_cache_file(self.URL))
+
+    def test_get_text_fresh_cache_and_stale_fallback(self):
+        net.get_text(self.URL, cache_seconds=60, opener=opener_returning("<a/>"))
+        calls = []
+        self.assertEqual(net.get_text(self.URL, cache_seconds=60,
+                                      opener=opener_failing(OSError("x"), calls)), "<a/>")
+        self.assertEqual(calls, [])
+        net._write_cache(net._text_cache_file(self.URL), "<old/>", ts=1.0)
+        self.assertEqual(net.get_text(self.URL, cache_seconds=60,
+                                      opener=opener_failing(urllib.error.URLError("down"))), "<old/>")
+
+    def test_get_text_without_cache_raises_neterror(self):
+        with self.assertRaises(net.NetError):
+            net.get_text(self.URL, opener=opener_failing(urllib.error.URLError("down")))
+
 
 class WidgetBaseTests(unittest.TestCase):
     def test_ascii_fold(self):
         self.assertEqual(widget_base.ascii_fold("Año nuevo Málaga"), "Ano nuevo Malaga")
         self.assertEqual(widget_base.ascii_fold("a\tb\nc"), "a b c")
         self.assertEqual(widget_base.ascii_fold("東京"), "??")
+
+    def test_page_plan_shows_every_page(self):
+        # enough time: the duration is split evenly
+        self.assertEqual(widget_base.page_plan(2, 10, 3), (5.0, 10.0))
+        # too many pages for the duration: each gets the minimum and the visit grows
+        self.assertEqual(widget_base.page_plan(5, 8, 3), (3.0, 15.0))
+        self.assertEqual(widget_base.page_plan(1, 0.5, 3), (3.0, 3.0))
+        self.assertEqual(widget_base.page_plan(0, 10, 3), (10.0, 10.0))
 
     def test_parse_color(self):
         self.assertEqual(widget_base.parse_color("#ff8000"), (255, 128, 0))
@@ -216,6 +247,11 @@ class WorldclockTests(unittest.TestCase):
         self.assertEqual(worldclock.format_time(now, "UTC", False), "3:30p")
         self.assertEqual(worldclock.format_time(now.replace(hour=0), "UTC", False), "12:30a")
 
+    def test_every_page_of_cities_is_shown(self):
+        # 14 cities = 4 pages of 4; a 10 s visit used to show only 3 of them
+        page_seconds, total = worldclock.visit_plan(4, 10)
+        self.assertEqual((page_seconds, total), (3.0, 12.0))
+
     def test_invalid_zone_is_none_not_a_crash(self):
         now = datetime(2024, 1, 15, 15, 30, tzinfo=timezone.utc)
         for bad in ("Nowhere/City", "", "../../etc/passwd", "Europe/"):
@@ -243,11 +279,44 @@ class CountdownTests(unittest.TestCase):
         with_past = countdown.build_rows(events, self.TODAY, show_past=True)
         self.assertEqual(with_past[-1][0], "past")
 
+    def test_every_event_gets_a_page_in_one_visit(self):
+        # 5 events in an 8 s visit used to show only the first 2-3 of them
+        page_seconds, total = countdown.visit_plan(5, 8)
+        self.assertGreaterEqual(page_seconds, countdown.MIN_PAGE)
+        shown = {countdown.row_index(t / 10.0, page_seconds, 5) for t in range(int(total * 10))}
+        self.assertEqual(shown, {0, 1, 2, 3, 4})
+        self.assertEqual(countdown.visit_plan(2, 8), (4.0, 8.0))  # fits: duration split evenly
+
+    def test_row_index_never_runs_past_the_last_event(self):
+        self.assertEqual(countdown.row_index(99.0, 3.0, 4), 3)
+
     def test_describe(self):
         self.assertEqual(countdown.describe(0)[0], "HOY")
         self.assertEqual(countdown.describe(1)[:2], ("1", "dia"))
         self.assertEqual(countdown.describe(5)[:2], ("5", "dias"))
         self.assertEqual(countdown.describe(-3)[:2], ("3", "dias atras"))
+
+
+class WeatherTests(unittest.TestCase):
+    def test_parse_current(self):
+        data = {"current": {"temperature_2m": 21.6, "weather_code": 3}}
+        self.assertEqual(weather.parse_current(data), {"temp": 21.6, "code": 3})
+        self.assertEqual(weather.parse_current({"current": {"weather_code": 3}}),
+                         {"temp": None, "code": 3})
+        self.assertIsNone(weather.parse_current({}))
+        self.assertIsNone(weather.parse_current("x"))
+
+    def test_current_url_uses_coordinates(self):
+        url = weather.current_url(39.9863, -0.0513)
+        self.assertIn("latitude=39.9863", url)
+        self.assertIn("longitude=-0.0513", url)
+        self.assertIn("current=temperature_2m,weather_code", url)
+
+    def test_items_to_show_falls_back_to_a_random_city(self):
+        self.assertEqual(weather.items_to_show(["A|1|2", "B"]), ["A|1|2", "B"])
+        picked = weather.items_to_show([])
+        self.assertEqual(len(picked), 1)
+        self.assertIsNotNone(places.parse_geo_item(picked[0])[1])
 
 
 class ForecastTests(unittest.TestCase):
@@ -260,12 +329,6 @@ class ForecastTests(unittest.TestCase):
         self.assertEqual(forecast.icon_for_code(1234), "NONE")
         self.assertEqual(forecast.icon_for_code(None), "NONE")
         self.assertEqual(forecast.icon_for_code(0), "SUNNY")
-
-    def test_parse_geocode(self):
-        data = {"results": [{"name": "Barcelona", "latitude": 41.38, "longitude": 2.17}]}
-        self.assertEqual(forecast.parse_geocode(data), ("Barcelona", 41.38, 2.17))
-        self.assertIsNone(forecast.parse_geocode({"generationtime_ms": 1}))  # no "results" key
-        self.assertIsNone(forecast.parse_geocode({"results": [{"name": "x"}]}))
 
     def test_parse_daily(self):
         data = {"daily": {"time": ["a", "b", "c"], "weather_code": [0, 61, None],
@@ -371,6 +434,189 @@ class PixelartTests(unittest.TestCase):
 
     def test_place_food_on_full_board(self):
         self.assertIsNone(pixelart.place_food([(0, 0), (1, 0)], 2, 1))
+
+
+RSS_SAMPLE = """<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0"><channel><title>Google News</title>
+<item><title>Castell&#243;n abre el mercado de Navidad - Diario &amp; Cia</title>
+<link>https://news.google.com/x</link>
+<pubDate>Mon, 30 Nov 2026 10:00:00 GMT</pubDate>
+<source url="https://diario.example">Diario &amp; Cia</source></item>
+<item><title><![CDATA[Rosario: <b>lluvias</b> y   tormentas]]></title>
+<source url="https://x.example">La Capital</source></item>
+<item><title>   </title><source url="https://y">Nadie</source></item>
+<item><title>Sin fuente &quot;citada&quot; &#x41;</title></item>
+</channel></rss>"""
+
+
+class NewsTests(unittest.TestCase):
+    def test_parse_topics(self):
+        topics = news.parse_topics(["Espa\u00f1a||ES", "Rosario|Rosario Santa Fe|ar", "|nada|ES",
+                                    "Mal|x|FR", "Solo etiqueta", None])
+        self.assertEqual(topics, [
+            {"label": "Espa\u00f1a", "query": "", "country": "ES"},
+            {"label": "Rosario", "query": "Rosario Santa Fe", "country": "AR"},
+            {"label": "Solo etiqueta", "query": "", "country": "ES"},
+        ])
+        self.assertEqual(news.parse_topics("nope"), [])
+
+    def test_normalize_base(self):
+        self.assertEqual(news.normalize_base(" 192.168.1.10:8080/ "), "http://192.168.1.10:8080")
+        self.assertEqual(news.normalize_base("https://nas.local//media//"), "https://nas.local/media")
+        self.assertEqual(news.normalize_base("nas.local"), "http://nas.local")
+        for bad in ("", "   ", "ftp://nas", "http://", "http://bad host"):
+            self.assertEqual(news.normalize_base(bad), "", bad)
+
+    def test_feed_url_matches_tv_app(self):
+        base = "http://nas:8080"
+        self.assertEqual(news.feed_url(base, {"label": "E", "query": "", "country": "ES"}),
+                         "http://nas:8080/news/rss?hl=es&gl=ES&ceid=ES:es")
+        self.assertEqual(
+            news.feed_url(base, {"label": "S", "query": '"Sant Jordi" Castell\u00f3n', "country": "ES"}),
+            "http://nas:8080/news/rss/search?q=%22Sant%20Jordi%22%20Castell%C3%B3n&hl=es&gl=ES&ceid=ES:es")
+        self.assertEqual(news.feed_url(base, {"label": "A", "query": "", "country": "AR"}),
+                         "http://nas:8080/news/rss?hl=es-419&gl=AR&ceid=AR:es-419")
+
+    def test_parse_rss(self):
+        items = news.parse_rss(RSS_SAMPLE)
+        self.assertEqual([i["title"] for i in items], [
+            "Castell\u00f3n abre el mercado de Navidad",
+            "Rosario: <b>lluvias</b> y tormentas",
+            'Sin fuente "citada" A',
+        ])
+        self.assertEqual(items[0]["source"], "Diario & Cia")
+        self.assertEqual(items[1]["source"], "La Capital")
+        self.assertEqual(items[2]["source"], "")
+
+    def test_parse_rss_broken_or_empty(self):
+        for bad in ("", None, "<html>oops", "<item><title>unclosed"):
+            self.assertEqual(news.parse_rss(bad), [])
+
+    def test_build_slides_respects_per_topic_and_skips_failed_feeds(self):
+        topics = [{"label": "A", "query": "", "country": "ES"},
+                  {"label": "B", "query": "", "country": "ES"},
+                  {"label": "C", "query": "", "country": "AR"}]
+        feed = lambda n: [{"title": "t%d" % i, "source": "s"} for i in range(n)]  # noqa: E731
+        slides = news.build_slides(topics, [feed(5), None, feed(1)], per_topic=2)
+        self.assertEqual([(s["label"], s["title"], s["n"], s["of"]) for s in slides],
+                         [("A", "t0", 1, 2), ("A", "t1", 2, 2), ("C", "t0", 1, 1)])
+
+    def test_marquee_text_is_ascii_folded(self):
+        text = news.marquee_text({"title": "Ma\u00f1ana \u00e9xito \u201cya\u201d", "source": "El Pa\u00eds"})
+        self.assertEqual(text, "Manana exito ?ya? - El Pais")
+        self.assertEqual(news.marquee_text({"title": "Solo", "source": ""}), "Solo")
+
+    def test_slide_seconds_scrolls_fully_once_and_honours_minimum(self):
+        self.assertAlmostEqual(news.slide_seconds(300, 64, speed=30, minimum=4), 364 / 30.0)
+        self.assertEqual(news.slide_seconds(10, 64, speed=30, minimum=4), 4)
+
+    def test_marquee_x(self):
+        self.assertEqual(news.marquee_x(40, 64, 0.0, speed=30), 12)    # fits: centred, static
+        self.assertEqual(news.marquee_x(40, 64, 5.0, speed=30), 12)
+        self.assertEqual(news.marquee_x(300, 64, 0.0, speed=30), 64)   # enters from the right edge
+        self.assertEqual(news.marquee_x(300, 64, 1.0, speed=30), 34)
+        self.assertEqual(news.marquee_x(300, 64, 100.0, speed=30), -300)  # stays off panel at the end
+
+    def test_slide_at(self):
+        durations = [4.0, 6.0, 2.0]
+        self.assertEqual(news.slide_at(durations, 0.0), (0, 0.0))
+        self.assertEqual(news.slide_at(durations, 5.0), (1, 1.0))
+        self.assertEqual(news.slide_at(durations, 11.5), (2, 1.5))
+        self.assertEqual(news.slide_at(durations, 13.0), (0, 1.0))  # loops
+
+    def test_rotation_index_persists_between_visits(self):
+        self.assertEqual(news.start_index(None, 5), 0)
+        self.assertEqual(news.start_index(7, 5), 2)
+        self.assertEqual(news.start_index("x", 5), 0)
+        self.assertEqual(news.start_index(3, 0), 0)
+
+
+class NavidadTest(unittest.TestCase):
+    W, H = 64, 32
+
+    @staticmethod
+    def lit(frame):
+        data = frame.data
+        return sum(1 for i in range(0, len(data), 3) if data[i] or data[i + 1] or data[i + 2])
+
+    def test_four_scenes(self):
+        self.assertEqual([s.id for s in navidad.SCENES], ["arbol", "muneco", "pueblo", "trineo"])
+        for s in navidad.SCENES:
+            self.assertTrue(s.name)
+
+    def test_every_scene_draws_a_full_panel_frame(self):
+        for scene in navidad.SCENES:
+            with self.subTest(scene=scene.id):
+                frame = navidad.render_scene(scene, 1.0, self.W, self.H, seed=3)
+                self.assertEqual((frame.w, frame.h), (self.W, self.H))
+                self.assertEqual(len(frame.data), self.W * self.H * 3)
+                self.assertGreater(self.lit(frame), self.W * self.H // 2)  # backgrounds fill the panel
+
+    def test_every_scene_is_animated(self):
+        for scene in navidad.SCENES:
+            with self.subTest(scene=scene.id):
+                a = navidad.render_scene(scene, 2.0, self.W, self.H, seed=3)
+                b = navidad.render_scene(scene, 2.7, self.W, self.H, seed=3)
+                self.assertNotEqual(a.data, b.data)
+
+    def test_rendering_is_deterministic(self):
+        scene = navidad.SCENES[0]
+        self.assertEqual(navidad.render_scene(scene, 1.3, self.W, self.H, seed=5).data,
+                         navidad.render_scene(scene, 1.3, self.W, self.H, seed=5).data)
+
+    def test_frame_clips_out_of_bounds_drawing(self):
+        frame = navidad.Frame(4, 3)
+        frame.px(-1, 0, (255, 0, 0))
+        frame.px(4, 0, (255, 0, 0))
+        frame.rect(2, 1, 10, 10, (0, 255, 0))
+        self.assertEqual(frame.get(2, 1), (0, 255, 0))
+        self.assertEqual(frame.get(3, 2), (0, 255, 0))
+        self.assertEqual(frame.get(0, 0), (0, 0, 0))
+        self.assertEqual(len(frame.data), 4 * 3 * 3)
+
+    def test_mix_and_dim(self):
+        a, b = navidad.Frame(2, 1), navidad.Frame(2, 1)
+        a.px(0, 0, (200, 100, 0))
+        b.px(0, 0, (0, 100, 200))
+        self.assertEqual(navidad.mix(a, b, 0.0).data, a.data)
+        self.assertEqual(navidad.mix(a, b, 1.0).data, b.data)
+        self.assertEqual(navidad.mix(a, b, 0.5).get(0, 0), (100, 100, 100))
+        self.assertEqual(navidad.dim(a, 0.5).get(0, 0), (100, 50, 0))
+        self.assertEqual(navidad.dim(a, 1.0).data, a.data)
+
+    def test_timeline_cross_fades_between_scenes(self):
+        tl = lambda t: navidad.timeline(t, total=30.0, scene_seconds=10.0, fade=2.0)  # noqa: E731
+        self.assertEqual(tl(0.0), (0, 0.0, 0.0, 0.0))           # fades in from black
+        self.assertEqual(tl(5.0), (0, 5.0, 0.0, 1.0))           # steady
+        k, local, mix, bright = tl(9.0)                          # halfway through the cross-fade
+        self.assertEqual((k, local, bright), (0, 9.0, 1.0))
+        self.assertAlmostEqual(mix, 0.5)
+        self.assertEqual(tl(10.5)[:3], (1, 0.5, 0.0))           # next scene continues its own clock
+        k, local, mix, bright = tl(29.0)                         # last scene: no next one, fades out
+        self.assertEqual((k, mix), (2, 0.0))
+        self.assertAlmostEqual(bright, 0.5)
+
+    def test_scene_count(self):
+        self.assertEqual(navidad.scene_count(30, 10), 3)
+        self.assertEqual(navidad.scene_count(31, 10), 4)
+        self.assertEqual(navidad.scene_count(5, 10), 1)
+
+    def test_scene_order_shows_every_scene_and_never_repeats_back_to_back(self):
+        for seed in range(20):
+            order = navidad.scene_order(10, 4, random.Random(seed))
+            self.assertEqual(len(order), 10)
+            self.assertEqual(sorted(order[:4]), [0, 1, 2, 3])
+            self.assertEqual(sorted(order[4:8]), [0, 1, 2, 3])
+            self.assertTrue(all(a != b for a, b in zip(order, order[1:])), order)
+        self.assertEqual(navidad.scene_order(3, 1, random.Random(1)), [0, 0, 0])
+
+    def test_snow_stays_on_the_panel(self):
+        flakes = navidad.make_snow(random.Random(2), 30, self.W, self.H)
+        for t in (0.0, 1.7, 55.3, 1000.1):
+            for x, y in navidad.snow_positions(flakes, t, self.W, self.H):
+                self.assertTrue(0 <= x < self.W and 0 <= y < self.H, (t, x, y))
+        self.assertNotEqual(navidad.snow_positions(flakes, 0.0, self.W, self.H),
+                            navidad.snow_positions(flakes, 0.5, self.W, self.H))
 
 
 if __name__ == "__main__":
