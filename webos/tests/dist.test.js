@@ -122,3 +122,19 @@ test('dist ships the bundled MP3s (assets/music) and the credit line', () => {
   // the music data used only by the offline renderer is not part of the shipped scripts
   assert.ok(!fs.existsSync(path.join(dist, 'js', 'music')));
 });
+
+// ---- the settings flow against the built ES5 bundle (what the TV runs)
+test('built bundle (dist/js/elmatrix.js): picking Buenos Aires stores the zone and every picker zone is valid', () => {
+  const vm = require('vm');
+  const ctx = vm.createContext({ console, setTimeout, clearTimeout });
+  ctx.window = ctx;
+  for (const f of ['polyfills.js', 'elmatrix.js']) { try { vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'dist', 'js', f), 'utf8'), ctx); } catch (e) { /* app.js needs a DOM; the modules are already registered */ } }
+  const X = ctx.ELM, st = X.settings.defaults();
+  const m = new X.settingsmodel.SettingsModel(st, { providers: X.pickers.create({ getJson: () => Promise.reject(new Error('x')), apiKey: () => '123' }) });
+  const go = l => { for (let i = 0; i < 60 && m.view().rows[m.view().cursor].label !== l; i++) m.handleKey('down'); };
+  go('Reloj mundial'); m.handleKey('right'); go('Ciudades'); m.handleKey('ok'); go('+ Añadir'); m.handleKey('ok'); m.handleKey('ok');
+  'buenos'.split('').forEach(c => m.typeChar(c)); m.finishKeyboard(); m.handleKey('ok');
+  assert.strictEqual(st.widgets.worldclock.config.zones[3], 'Buenos Aires|America/Argentina/Buenos_Aires');
+  X.cities.zones().forEach(z => assert.ok(X.util.zoneValid(z), z));
+});
+

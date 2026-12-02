@@ -68,7 +68,7 @@
       var radio = name === 'christmas' ? eng.christmasSource === 'radio' : eng.source === 'stream';
       if (!radio) return { primary: file, fallback: null };
       var st = ST.forTrack(name, eng.station);
-      return { primary: { kind: 'stream', url: st.url, loop: false, key: st.id, trim: st.trim }, fallback: file };
+      return { primary: { kind: 'stream', url: st.url, loop: false, key: st.id, trim: st.trim, cors: st.cors }, fallback: file };
     }
 
     // ---- volume: element.volume only (level = fade 0..1 times the master volume) ----
@@ -110,11 +110,15 @@
     }
 
     // ---- players ----
+    // An element already routed to Web Audio plays silence for a stream without CORS and cannot be un-routed: use a fresh one.
+    function elementFor(spec) {
+      return spec.cors === false && sharedEl && sharedEl.__elmRouted && makeElement ? makeElement() : createElement();
+    }
     function startPlayer(slot, spec, maxFailures) {
       slot.kind = spec.kind; slot.key = spec.key; slot.trim = spec.trim;
       slot.player = new E.stream.StreamPlayer({
-        url: spec.url, loop: spec.loop, maxFailures: maxFailures, createElement: createElement, timers: timers, isOnline: spec.kind === 'stream' ? isOnline : function () { return true; },
-        onElement: function (el) { try { el.volume = Math.max(0, Math.min(1, target(slot))); } catch (e) { /* ignore */ } routeElement(el); },
+        url: spec.url, loop: spec.loop, cors: spec.cors, maxFailures: maxFailures, createElement: function () { return elementFor(spec); }, timers: timers, isOnline: spec.kind === 'stream' ? isOnline : function () { return true; },
+        onElement: function (el) { try { el.volume = Math.max(0, Math.min(1, target(slot))); } catch (e) { /* ignore */ } if (spec.cors !== false) routeElement(el); },
         onChange: function (state) { onPlayerState(slot, state); }
       });
       if (eng.enabled && !eng.suspended) slot.player.start();
@@ -147,7 +151,7 @@
         if (cur !== slot || slot.role !== 'fallback' || !eng.enabled) { if (cur === slot && slot.role === 'fallback') scheduleRecover(slot); return; }
         if (!isOnline()) { scheduleRecover(slot); return; }
         var plan = planFor(slot.name);
-        probe(plan.primary.url, function (ok) {
+        (plan.primary.cors === false ? function (u, done) { done(true); } : probe)(plan.primary.url, function (ok) { // no CORS: XHR cannot probe it, the single attempt below decides
           if (cur !== slot || slot.role !== 'fallback') return;
           if (!ok) { scheduleRecover(slot); return; }
           // radio answers: sequential swap file -> radio (one quick attempt; failure returns to the file)

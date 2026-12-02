@@ -19,12 +19,15 @@
     }
   }
 
+  // The user's list; when it was emptied the original words are used.
+  function pool(cfg) { return cfg && Array.isArray(cfg.words) && cfg.words.length ? cfg.words : E.data.words; }
+
   var widget = {
-    id: 'word',
+    id: 'word', pool: pool,
     easeOut: easeOut, slideOffset: slideOffset,
     run: async function (ctx) {
       var fb = ctx.fb, FB = ctx.FB, w = ctx.w, h = ctx.h, cfg = ctx.cfg;
-      var word = ctx.pick(E.data.words);
+      var word = ctx.pick(pool(cfg));
       var dir = ctx.pick(['left', 'right', 'top', 'bottom']);
       var hue = ctx.rand(360);
       var fit = ctx.fit(word, ['10x20', '9x18B', '7x14B'], w - 12, Math.floor(h * 0.7), 6);

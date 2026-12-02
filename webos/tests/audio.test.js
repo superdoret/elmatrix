@@ -224,6 +224,44 @@ test('nothing audible depends on Web Audio: the engine never creates oscillators
   assert.strictEqual(t.eng.getSpectrum(new Uint8Array(8)), false);
 });
 
+// ---- Kiss FM sends no CORS headers on its redirects: no crossOrigin, no analyser routing, no CORS probe ---------------
+test('stations: only Kiss FM is flagged as not CORS-enabled', () => {
+  assert.strictEqual(ST.byId('kissfm').cors, false);
+  ST.ofKind('ambient').concat(ST.ofKind('christmas')).filter(s => s.id !== 'kissfm').forEach(s => assert.notStrictEqual(s.cors, false, s.id));
+});
+
+test('a non-CORS station plays without crossOrigin', () => {
+  const t = engine({ station: 'kissfm' });
+  t.eng.init(); t.eng.start();
+  assert.strictEqual(t.els[0].src, ST.byId('kissfm').url);
+  assert.ok(!t.els[0].crossOrigin);
+});
+
+test('a non-CORS station is never routed through Web Audio (it would play silence); a routed shared element is replaced', () => {
+  const t = engine({ station: 'dronezone', analyser: true, AudioContext: FakeCtx, reuseElement: true });
+  t.eng.init(); t.eng.start();
+  const c = FakeCtx.last, first = t.els[0];
+  assert.strictEqual(c.sources.length, 1, 'a CORS station is routed to the analyser');
+  t.eng.setStation('kissfm'); t.clock.advance(3000);
+  const live = t.live();
+  assert.strictEqual(live.length, 1);
+  assert.strictEqual(live[0].src, ST.byId('kissfm').url);
+  assert.notStrictEqual(live[0], first, 'the element already routed to Web Audio cannot play a non-CORS stream');
+  assert.strictEqual(c.sources.length, 1, 'the Kiss FM element is not routed');
+});
+
+test('recovery of a non-CORS station skips the CORS probe and just retries the stream', () => {
+  const t = engine({ station: 'kissfm' });
+  t.eng.init(); t.eng.start();
+  t.els[0].emit('error'); t.clock.advance(2000); t.els[1].emit('error'); t.clock.advance(4000); t.els[2].emit('error');
+  const file = t.els[t.els.length - 1];
+  assert.strictEqual(file.src, MP3_AMBIENT);
+  file.emit('playing'); t.clock.advance(3000);
+  t.clock.advance(A.RECOVER_MS + 200);
+  assert.strictEqual(t.probes.length, 0, 'the probe cannot work without CORS');
+  assert.ok(t.els.some(e => e.src === ST.byId('kissfm').url && e !== t.els[0] && e !== t.els[1] && e !== t.els[2]), 'the stream is attempted again');
+});
+
 // ---- analyser tap (modern browsers) and the silence fallback ----------------------------------------------
 class FakeCtx {
   constructor() { FakeCtx.last = this; this.state = 'running'; this.nodes = []; this.destination = { kind: 'dest' }; this.sources = []; }

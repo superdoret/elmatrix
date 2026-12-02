@@ -16,12 +16,15 @@
     }
   }
 
+  // The user's list; when it was emptied the original phrases are used so the widget never has nothing to say.
+  function pool(cfg) { return cfg && Array.isArray(cfg.phrases) && cfg.phrases.length ? cfg.phrases : E.data.phrases; }
+
   var widget = {
-    id: 'phrases',
+    id: 'phrases', pool: pool,
     EFFECTS: EFFECTS, effectColor: effectColor,
     run: async function (ctx) {
       var fb = ctx.fb, FB = ctx.FB, TL = ctx.TL, w = ctx.w, h = ctx.h, cfg = ctx.cfg;
-      var phrase = ctx.pick(E.data.phrases);
+      var phrase = ctx.pick(pool(cfg));
       var effect = ctx.pick(EFFECTS), base = ctx.rand(360);
       var fontName = phrase.length <= 50 ? '9x18B' : '7x14B';
       var font = ctx.fonts[fontName], scale = h >= 90 ? 2 : 1;

@@ -3,13 +3,45 @@
   'use strict';
   var E = g.ELM = g.ELM || {};
   var STORAGE_KEY = 'elmatrix.settings.v1';
-  var SCHEMA = 2; // 2: default background station is Kiss FM; older saved data never recorded an explicit station choice
+  var SCHEMA = 3; // 2: default background station is Kiss FM; 3: forecast `place` and sports `team` are structured values (old `city`/`team` texts migrate)
 
   function catalog() { return E.catalog || require('./catalog.js'); }
   function nas() { return E.nas || require('./nas.js'); }
   var MAX_FOLDER = 200;
 
   function clone(v) { return JSON.parse(JSON.stringify(v)); }
+  function isObj(v) { return !!v && typeof v === 'object' && !Array.isArray(v); }
+
+  function str(v, max) { return typeof v === 'string' || typeof v === 'number' ? String(v).trim().slice(0, max || 60) : ''; }
+
+  /* Forecast place: {name, lat, lon, timezone, region, country}. A bare name (migrated text) is kept as pending: the widget
+   * geocodes it once and stores the result. */
+  function coercePlace(value, def) {
+    if (typeof value === 'string') { var nm = str(value); return nm ? { name: nm, pending: true } : clone(def); }
+    if (!isObj(value)) return clone(def);
+    var name = str(value.name);
+    if (!name) return clone(def);
+    var lat = Number(value.lat), lon = Number(value.lon);
+    if (value.lat === null || value.lon === null || value.lat === '' || value.lon === '' || !isFinite(lat) || !isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) return { name: name, pending: true };
+    return { name: name, lat: lat, lon: lon, timezone: str(value.timezone), region: str(value.region), country: str(value.country) };
+  }
+
+  /* Sports team: {id, name, sport, league, leagueId, country}. A bare name (migrated text) has no id: the widget looks it up. */
+  function coerceTeam(value, def) {
+    if (typeof value === 'string') { var nm = str(value); return nm ? { name: nm } : clone(def); }
+    if (!isObj(value)) return clone(def);
+    var name = str(value.name);
+    if (!name) return clone(def);
+    return { id: str(value.id, 20), name: name, sport: str(value.sport), league: str(value.league), leagueId: str(value.leagueId, 20), country: str(value.country) };
+  }
+
+  /* World-clock entries saved by older versions could be a bare label ("Buenos Aires") without a zone: look the zone up in the
+   * city list so the entry works again. Entries that cannot be resolved are kept as they are (the widget and the editor flag them). */
+  function healCity(entry) {
+    var C = E.cities || require('./cities.js'), U = E.util || require('./util.js');
+    var r = C.parseEntry(entry, U.zoneValid);
+    return r.zone && r.healed ? r.label + '|' + r.zone : entry;
+  }
 
   function coerceField(field, value) {
     var def = field.def;
@@ -36,8 +68,11 @@
       case 'list': {
         if (typeof value === 'string') value = value.split(/\r?\n/);
         if (!Array.isArray(value)) return clone(def);
-        return value.map(function (s) { return String(s).trim(); }).filter(Boolean).slice(0, 20);
+        var items = value.map(function (s) { return String(s).trim().slice(0, field.maxLen || 200); }).filter(Boolean).slice(0, field.max || 20);
+        return field.itemEditor === 'city' ? items.map(healCity) : items;
       }
+      case 'place': return coercePlace(value, def);
+      case 'team': return coerceTeam(value, def);
       case 'color':
         return /^#[0-9a-f]{6}$/i.test(String(value)) ? String(value).toLowerCase() : def;
       case 'folder': { // relative NAS folder path
@@ -46,7 +81,7 @@
       }
       default: { // text
         if (typeof value !== 'string' && typeof value !== 'number') return def;
-        var txt = String(value).trim().slice(0, 60);
+        var txt = String(value).trim().slice(0, field.maxLen || 60);
         return field.format === 'url' ? nas().normalizeBase(txt) : txt; // only http(s) server addresses are kept
       }
     }
@@ -82,8 +117,6 @@
     return out;
   }
 
-  function isObj(v) { return v && typeof v === 'object' && !Array.isArray(v); }
-
   /* Merge untrusted stored data over the defaults. Unknown keys and widgets are dropped,
    * wrong types fall back to the default, numbers are clamped. */
   function merge(raw) {
@@ -104,6 +137,10 @@
         if (isObj(r.config)) {
           w.fields.forEach(function (f) {
             if (f.key in r.config) out.widgets[w.id].config[f.key] = coerceField(f, r.config[f.key]);
+            else if (f.legacy && f.legacy in r.config) { // value saved by an older version under another key/shape
+              var old = r.config[f.legacy];
+              out.widgets[w.id].config[f.key] = typeof old === 'string' && old.trim().toLowerCase() === String(f.def.name || '').toLowerCase() ? clone(f.def) : coerceField(f, old);
+            }
           });
         }
       });
@@ -126,7 +163,7 @@
       var raw = txt ? JSON.parse(txt) : null;
       // Migration: before schema 2 the whole settings object (including the then-default station) was persisted, so a stored
       // 'dronezone' cannot be told from an explicit pick. Treat it as unset so such users get the new default (Kiss FM).
-      if (raw && typeof raw === 'object' && !(raw._v >= SCHEMA) && raw.global && raw.global.music_station === 'dronezone') delete raw.global.music_station;
+      if (raw && typeof raw === 'object' && !(raw._v >= 2) && raw.global && raw.global.music_station === 'dronezone') delete raw.global.music_station;
       return merge(raw);
     } catch (e) { return defaults(); }
   };
@@ -136,7 +173,7 @@
   };
   Store.prototype.reset = function () { this.data = defaults(); this.save(); };
 
-  var api = { coerceLevels: coerceLevels, STORAGE_KEY: STORAGE_KEY, coerceField: coerceField, defaults: defaults, merge: merge, Store: Store, defaultConfig: defaultConfig };
+  var api = { coerceLevels: coerceLevels, STORAGE_KEY: STORAGE_KEY, coerceField: coerceField, coercePlace: coercePlace, coerceTeam: coerceTeam, defaults: defaults, merge: merge, Store: Store, defaultConfig: defaultConfig };
   E.settings = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : global);

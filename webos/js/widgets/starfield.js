@@ -31,7 +31,7 @@
     createStars: createStars, resetStar: resetStar, projectStar: projectStar, Z_MIN: Z_MIN,
     run: async function (ctx) {
       var fb = ctx.fb, FB = ctx.FB, w = ctx.w, h = ctx.h, cx = w / 2, cy = h / 2, k = h * 0.5;
-      var stars = createStars(260, ctx.rng), out = { x: 0, y: 0 }, last = 0;
+      var stars = createStars(ctx.count(260, 40), ctx.rng), out = { x: 0, y: 0 }, last = 0;
       await ctx.loop(ctx.cfg.duration, 30, function (t) {
         var dt = Math.min(0.1, t - last); last = t;
         var speed = 0.35 + 0.15 * Math.sin(t * 0.4);

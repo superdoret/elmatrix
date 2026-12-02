@@ -44,13 +44,20 @@
   var settings = store.data;
   // ?set=pixelart.style:scene,clock.show_date:false  -> temporary overrides (not saved)
   (params.get('set') || '').split(',').forEach(function (pair) {
-    var m2 = /^(\w+)\.(\w+):(.*)$/.exec(pair), w = m2 && E.catalog.byId(m2[1]);
+    var m2 = /^(\w+)\.(\w+):(.*)$/.exec(pair);
+    if (!m2) return;
+    if (m2[1] === 'global') { // global.perf_mode:minimo,global.perf_overlay:true
+      E.catalog.GLOBAL_FIELDS.forEach(function (f) { if (f.key === m2[2]) settings.global[f.key] = E.settings.coerceField(f, m2[3]); });
+      return;
+    }
+    var w = E.catalog.byId(m2[1]);
     if (!w) return;
     w.fields.forEach(function (f) {
       if (f.key === m2[2]) settings.widgets[w.id].config[f.key] = E.settings.coerceField(f, f.type === 'list' ? m2[3].split(';') : m2[3]);
     });
   });
   var renderer, fonts, scheduler, net, model, audio = null, media = null;
+  var stats = new E.perf.PerfStats(), perfEl = document.getElementById('perf'), perfLevel = null;
   var lastToastId = null, settingsOpen = false, hintTimer = null, toastTimer = null, pausedByVisibility = false;
 
   function realFetch(url, opts) {
@@ -97,6 +104,33 @@
     } catch (e2) { /* leave empty */ }
   }
 
+  // ---- performance: overlay ("Mostrar rendimiento") and performance mode ("Modo rendimiento") ----
+  var perfLastText = '';
+  function updatePerfOverlay() {
+    if (!perfEl || perfEl.hidden) return;
+    var text = E.perf.formatLine(stats.snapshot());
+    if (text !== perfLastText) { perfLastText = text; perfEl.textContent = text; } // one DOM write per second, only when it changed
+  }
+  /* Apply the saved performance settings live: overlay on/off; level -> LED columns/look (re-layout) and a widget restart. */
+  function applyPerf() {
+    var g = settings.global, lv = E.perf.level(g.perf_mode);
+    if (perfEl) { perfEl.hidden = !g.perf_overlay; if (g.perf_overlay) updatePerfOverlay(); }
+    if (lv !== perfLevel) {
+      var first = perfLevel === null;
+      perfLevel = lv;
+      if (renderer && renderer.setProfile(lv.cols, lv.style) && !first && scheduler) scheduler.skip(); // the framebuffer changed size: restart the mode
+    }
+  }
+  function startPerfTimer() {
+    var last = Date.now();
+    setInterval(function () {
+      var now = Date.now();
+      stats.addLag(now - last - 1000); last = now;
+      stats.roll();
+      updatePerfOverlay();
+    }, 1000);
+  }
+
   // ---- overlay helpers ----
   function showHint() {
     if (params.get('hint') === '0') return;
@@ -116,6 +150,7 @@
   function renderSettings() {
     var v = model.view(), body = document.getElementById('s-body');
     document.getElementById('s-title').textContent = v.title;
+    document.getElementById('s-counter').textContent = v.counter || '';
     document.getElementById('s-hint').textContent = v.hint;
     renderCredit();
     body.textContent = '';
@@ -125,6 +160,12 @@
       t.appendChild(document.createTextNode(v.text));
       var caret = document.createElement('span'); caret.className = 'caret'; t.appendChild(caret);
       body.appendChild(t);
+      if (v.preview) {
+        var pv = document.createElement('div'); pv.className = 'kb-preview';
+        var ps = document.createElement('div'); ps.className = 'status'; ps.textContent = v.preview.status || '\u00a0'; pv.appendChild(ps);
+        v.preview.lines.forEach(function (l) { var ld = document.createElement('div'); ld.textContent = l; pv.appendChild(ld); });
+        body.appendChild(pv);
+      }
       v.rows.forEach(function (row, ri) {
         var rd = document.createElement('div'); rd.className = 'kb-row';
         row.forEach(function (k, ci) {
@@ -137,11 +178,24 @@
       });
       return;
     }
+    if (v.mode === 'date') {
+      var sm = document.createElement('div'); sm.className = 'date-summary'; sm.textContent = v.summary; body.appendChild(sm);
+      var dc = document.createElement('div'); dc.className = 'date-cols';
+      v.cols.forEach(function (c, ci) {
+        var cd = document.createElement('div'); cd.className = 'date-col' + (ci === v.col ? ' focus' : '');
+        [['arr', '\u25b2'], ['lbl', c.label], ['num', c.value], ['arr', '\u25bc']].forEach(function (p) {
+          var d2 = document.createElement('div'); d2.className = p[0]; d2.textContent = p[1]; cd.appendChild(d2);
+        });
+        dc.appendChild(cd);
+      });
+      body.appendChild(dc);
+      return;
+    }
     // Show a window of rows around the cursor so long lists never overflow.
     var max = 11, start = Math.max(0, Math.min(v.cursor - 5, v.rows.length - max));
     v.rows.slice(start, start + max).forEach(function (r) {
       var rd = document.createElement('div');
-      rd.className = 'row' + (r.focus ? ' focus' : '') + (r.kind === 'action' ? ' action' : '') + (r.kind === 'status' ? ' status' : '');
+      rd.className = 'row' + (r.focus ? ' focus' : '') + (r.kind === 'action' ? ' action' : '') + (r.kind === 'status' ? ' status' : '') + (r.kind === 'header' ? ' header' : '') + (r.kind === 'result' ? ' result' : '');
       var l = document.createElement('span'); l.textContent = r.label;
       rd.appendChild(l);
       if (r.value !== '') {
@@ -156,11 +210,15 @@
 
   function openSettings() {
     model = new E.settingsmodel.SettingsModel(settings, {
-      onChange: function () { store.save(); applyAudio(); updateSoundHint(); },
+      onChange: function () { store.save(); applyAudio(); updateSoundHint(); applyPerf(); },
+      getPerfSummary: function () { return stats.modeSummary(); }, resetPerf: function (id) { stats.reset(id); },
       getPin: function () { return scheduler.pinned; }, setPin: function (on) { scheduler.setPin(on); },
       // folder browser of the NAS modes: fresh listing every time (ttl 0), redraw when it arrives
       loadListing: function (url) { return net.getJson(url, 0); },
-      onUpdate: function () { if (settingsOpen) renderSettings(); }
+      onUpdate: function () { if (settingsOpen) renderSettings(); },
+      providers: E.pickers.create({ getJson: function (u, ttl) { return net.getJson(u, ttl); }, apiKey: function () { return E.widgets.sports.sportsKey(settings.widgets.sports.config.api_key); } }),
+      onAsync: function () { if (settingsOpen) renderSettings(); },   // a search finished: redraw the open picker
+      today: function () { return new Date(Date.now() + timeOffset); }
     });
     settingsOpen = true;
     settingsEl.hidden = false;
@@ -198,6 +256,11 @@
     else if (action === 'togglePause') scheduler.togglePause();
     else if (action === 'togglePin') scheduler.togglePin();
     else if (action === 'openSettings') openSettings();
+    else if (action === 'togglePerf') {
+      settings.global.perf_overlay = !settings.global.perf_overlay;
+      store.save(); applyPerf();
+      showToast(settings.global.perf_overlay ? 'Rendimiento: visible' : 'Rendimiento: oculto', scheduler.paused);
+    }
     else if (action === 'toggleMusic') {
       settings.global.music_enabled = !settings.global.music_enabled;
       store.save(); applyAudio(); updateSoundHint();
@@ -220,6 +283,8 @@
       fb: fb, fonts: fonts, cfg: cfg, control: control, net: net, rng: rng, audio: audio,
       media: media, nasUrl: settings.global.nas_url,
       present: function () { renderer.markDirty(); },
+      quality: perfLevel.quality, fpsCap: perfLevel.fpsCap, onDraw: function (ms) { stats.addDraw(ms); },
+      save: function () { store.save(); },
       name: E.catalog.byId(id).name.toUpperCase(),
       nowMs: function () { return Date.now() + timeOffset; }
     });
@@ -246,12 +311,14 @@
   function onEvent(type, data) {
     if (type === 'start') {
       var w = E.catalog.byId(data);
+      stats.setMode(data, w ? w.name : data);
       if (w && !settingsOpen && data !== lastToastId) showToast(w.name, scheduler.paused); // a pinned re-run is not announced again
       lastToastId = data;
     } else if (type === 'pin') {
       var pinEl = document.getElementById('pin'), cw = scheduler.current && E.catalog.byId(scheduler.current);
       if (pinEl) pinEl.hidden = !data;
-      showToast(data ? 'Modo fijado: ' + (cw ? cw.name : 'actual') : 'Modo libre: sigue la rotación', scheduler.paused);
+      var cwd = scheduler.current && E.widgets[scheduler.current];
+      showToast(data ? 'Modo fijado: ' + (cw ? cw.name : 'actual') + (cwd && cwd.pinRotatesInternally ? ' (las escenas siguen rotando)' : '') : 'Modo libre: sigue la rotación', scheduler.paused);
       if (settingsOpen) renderSettings();
     } else if (type === 'gap') { renderer.fb.clear(0); renderer.markDirty(); }
     else if (type === 'pause') { if (data) showToast('Pausado  (Amarillo para continuar)', true, 'paused'); else { toast.hidden = true; } }
@@ -260,7 +327,9 @@
   }
 
   function boot() {
-    renderer = new E.renderer.Renderer(canvas, E.fb);
+    var lv0 = E.perf.level(settings.global.perf_mode);
+    renderer = new E.renderer.Renderer(canvas, E.fb, lv0.cols, lv0.style);
+    renderer.onRender = function (ms, painted) { stats.addRender(ms, painted); };
     net = new E.net.Net({ fetch: realFetch, now: function () { return Date.now(); } });
     media = E.media.createMedia({ doc: document });
     scheduler = new E.scheduler.Scheduler({
@@ -269,6 +338,8 @@
       getOrder: function () { return settings.global.order; },
       runWidget: runWidget, onEvent: onEvent, rng: rng
     });
+    applyPerf();
+    startPerfTimer();
     renderer.start();
     fillVersion();
     initAudio();
@@ -282,8 +353,19 @@
       clearTimeout(resizeTimer);
       resizeTimer = setTimeout(function () { renderer.fit(); scheduler.skip(); }, 300);
     });
-    if (params.get('settings') === '1') openSettings();
-    window.__elmatrix = { scheduler: scheduler, renderer: renderer, audio: audio, model: function () { return model; } }; // test hook
+    if (params.get('settings') === '1' || params.get('keys')) openSettings();
+    // ?keys=down,ok,t:abc,... presses remote keys (and types text) in the settings screen; used for screenshots and tests
+    (params.get('keys') || '').split(',').forEach(function (tok) {
+      if (!tok) return;
+      if (tok.slice(0, 2) === 't:') tok.slice(2).split('').forEach(function (ch) { model.typeChar(ch); });
+      else if (tok.charAt(0) === '@') { // @Row_label: move down until that row has the focus
+        var want = tok.slice(1).replace(/_/g, ' ');
+        for (var n = 0; n < 800; n++) { var vv = model.view(); if (vv.rows && vv.rows[vv.cursor] && vv.rows[vv.cursor].label === want) break; model.handleKey('down'); }
+      }
+      else model.handleKey(tok);
+    });
+    if (params.get('keys')) renderSettings();
+    window.__elmatrix = { stats: stats, scheduler: scheduler, renderer: renderer, audio: audio, model: function () { return model; } }; // test hook
     showHint();
     scheduler.start();
   }

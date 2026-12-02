@@ -61,7 +61,7 @@
     var self = this, el;
     try { el = this.d.createElement(); } catch (e) { this._failure('no-audio'); return; }
     this.el = el;
-    el.crossOrigin = 'anonymous';
+    el.crossOrigin = this.d.cors === false ? null : 'anonymous'; // the element may be reused: always set it explicitly
     el.preload = 'none';
     el.loop = !!this.d.loop; // the element is reused: always set it explicitly
     if (this.d.onElement) { try { this.d.onElement(el); } catch (e3) { /* routing is optional */ } }

@@ -70,14 +70,17 @@ test('worldclock: dayDiff with explicit calendar dates', () => {
 });
 
 // ---- countdown -----------------------------------------------------------
-test('countdown: parse, order, past filtering', () => {
-  const ev = W.countdown.parseEvents(['Ano nuevo|2027-01-01', 'Mal|2027-13-01', 'Cumple|2026-11-12', 'Viejo|2026-11-01']);
-  assert.deepStrictEqual(ev.map(e => e.name), ['Ano nuevo', 'Cumple', 'Viejo']);
+test('countdown: parse keeps invalid dates, order, past filtering', () => {
+  const ev = W.countdown.parseEvents(['Ano nuevo|2027-01-01', 'Mal|2027-13-01', 'Cumple|2026-11-12', 'Viejo|2026-11-01', '|2026-01-01']);
+  assert.deepStrictEqual(ev.map(e => e.name), ['Ano nuevo', 'Mal', 'Cumple', 'Viejo']);
+  assert.strictEqual(ev[1].date, null);
   const today = { y: 2026, m: 11, d: 10 };
-  const rows = W.countdown.buildCountdown(ev, today, false);
-  assert.deepStrictEqual(rows, [{ name: 'Cumple', days: 2 }, { name: 'Ano nuevo', days: 52 }]);
+  const b = W.countdown.buildCountdown(ev, today, false);
+  assert.deepStrictEqual(b.rows, [{ name: 'Cumple', days: 2, invalid: false }, { name: 'Ano nuevo', days: 52, invalid: false }, { name: 'Mal', days: null, invalid: true }]);
+  assert.strictEqual(b.hiddenPast, 1);
   const withPast = W.countdown.buildCountdown(ev, today, true);
-  assert.deepStrictEqual(withPast.map(r => r.days), [2, 52, -9]);
+  assert.deepStrictEqual(withPast.rows.map(r => r.days), [2, 52, -9, null]);
+  assert.strictEqual(withPast.hiddenPast, 0);
   assert.strictEqual(W.countdown.daysLabel(0), '¡HOY!');
   assert.strictEqual(W.countdown.daysLabel(1), 'MAÑANA');
   assert.strictEqual(W.countdown.daysLabel(5), 'DÍAS');
@@ -131,24 +134,6 @@ test('sports: the disabled free key "3" and blanks map to the current test key "
   assert.strictEqual(W.sports.sportsKey(undefined), '123');
   assert.strictEqual(W.sports.sportsKey('123'), '123');
   assert.strictEqual(W.sports.sportsKey('mykey'), 'mykey');
-});
-
-test('sports: team pick, last and next events from canned JSON', () => {
-  const team = W.sports.pickTeam(fixture('sports-teams'), 'barcelona');
-  assert.strictEqual(team.idTeam, '133739'); // exact match beats first result order
-  assert.strictEqual(W.sports.pickTeam(fixture('sports-teams'), 'Zzz').idTeam, '133739'); // falls back to first
-  assert.strictEqual(W.sports.pickTeam({ teams: null }, 'x'), null);
-  const last = W.sports.parseLast(fixture('sports-last'));
-  assert.strictEqual(last.home, 'Barcelona');
-  assert.strictEqual(last.homeScore, '2');
-  assert.strictEqual(last.awayScore, '1');
-  const next = W.sports.parseNext(fixture('sports-next'));
-  assert.strictEqual(next.home, 'Real Madrid');
-  assert.strictEqual(W.sports.parseLast({}), null);
-  assert.strictEqual(W.sports.parseNext({ events: null }), null);
-  // scores that are not numbers become "-"
-  const nl = W.sports.parseLast({ results: [{ strHomeTeam: 'A', strAwayTeam: 'B', intHomeScore: null, intAwayScore: 'x', dateEvent: '2026-01-02' }] });
-  assert.deepStrictEqual([nl.homeScore, nl.awayScore], ['-', '-']);
 });
 
 test('sports: event dates are UTC converted to local and tolerate missing time', () => {

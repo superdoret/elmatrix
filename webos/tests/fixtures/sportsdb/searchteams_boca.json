@@ -1,0 +1,18 @@
+{
+ "teams": [
+  {
+   "idTeam": "140804",
+   "strTeam": "Boca Unidos",
+   "strSport": "Soccer",
+   "strLeague": "Argentina Torneo Federal A",
+   "idLeague": "5523",
+   "strCountry": "Argentina",
+   "strStadium": "Estadio José Antonio Romero Feris",
+   "strBadge": "https://r2.thesportsdb.com/images/media/team/badge/gbe9cv1615318221.png",
+   "strColour1": "",
+   "strColour2": "",
+   "strLocation": "Corrientes, Argentina",
+   "intFormedYear": "1927"
+  }
+ ]
+}

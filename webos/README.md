@@ -23,13 +23,15 @@ Parámetros de URL útiles para pruebas:
 | `&set=pixelart.style:scene` | Cambia una opción sin guardarla (varias separadas por coma) |
 | `&seed=3` | Azar reproducible |
 | `&hint=0` | Oculta la ayuda de teclas |
+| `&keys=@Reloj_mundial,right,ok` | Abre los ajustes y pulsa teclas del mando (`down`, `ok`, `back`…; `t:texto` escribe; `@Nombre_de_fila` baja hasta esa fila). Sirve para capturas y pruebas |
 | `&music=0` | Desactiva la música (útil para capturas y pruebas) |
+| `&set=global.perf_mode:minimo,global.perf_overlay:true` | Ajustes globales temporales (modo rendimiento, medidor), sin guardarlos |
 
 ## Línea de créditos
 
-En la parte inferior de la pantalla, en todos los modos, aparece "Desarrollado por Matias Toro" a la izquierda y la versión (por ejemplo "v1.5.0") a la derecha. El texto está en un solo sitio (`index.html`, elemento `#credit`) y un test comprueba que llega a `dist/index.html`. La versión sale de `appinfo.json`: el build la inyecta en `dist/index.html` y, si abrís `index.html` directamente para desarrollar, la app la lee de `appinfo.json`. Los Ajustes también la muestran.
+En la parte inferior de la pantalla, en todos los modos, aparece "Desarrollado por Matias Toro" a la izquierda y la versión (por ejemplo "v1.6.2") a la derecha. El texto está en un solo sitio (`index.html`, elemento `#credit`) y un test comprueba que llega a `dist/index.html`. La versión sale de `appinfo.json`: el build la inyecta en `dist/index.html` y, si abrís `index.html` directamente para desarrollar, la app la lee de `appinfo.json`. Los Ajustes también la muestran.
 
-**Cambiar la versión**: editá `"version"` en `appinfo.json` y en `package.json` (y `package-lock.json`); un test comprueba que coincidan. webOS exige el formato x.y.z. El paquete se llama según la versión: `com.elmatrix.tv_1.5.0_all.ipk`. La rejilla de LEDs reserva una franja inferior del 6,5 % de la altura para esa línea, así que no tapa el contenido.
+**Cambiar la versión**: editá `"version"` en `appinfo.json` y en `package.json` (y `package-lock.json`); un test comprueba que coincidan. webOS exige el formato x.y.z. El paquete se llama según la versión: `com.elmatrix.tv_1.6.2_all.ipk`. La rejilla de LEDs reserva una franja inferior del 6,5 % de la altura para esa línea, así que no tapa el contenido.
 
 ## Compilar para el televisor (ES5)
 
@@ -49,9 +51,11 @@ Requisitos: TV LG con webOS 3.x o superior, cuenta de LG Developer y la app **De
 
 1. Instalá las herramientas: `npm i -g @webos-tools/cli`
 2. Registrá la TV: `ares-setup-device` (agregá un dispositivo con la IP de la TV, puerto 9922, usuario `prisoner`)
-3. Compilá y empaquetá: `npm run build` y luego `ares-package dist` (genera `com.elmatrix.tv_<versión>_all.ipk`, por ejemplo `com.elmatrix.tv_1.5.0_all.ipk`)
-4. Instalá: `ares-install --device <nombre> com.elmatrix.tv_1.5.0_all.ipk`
+3. Compilá y empaquetá: `npm run build` y luego `ares-package dist` (genera `com.elmatrix.tv_<versión>_all.ipk`, por ejemplo `com.elmatrix.tv_1.6.2_all.ipk`)
+4. Instalá: `ares-install --device <nombre> com.elmatrix.tv_1.6.2_all.ipk`
 5. Abrila: `ares-launch --device <nombre> com.elmatrix.tv`
+
+Los pasos 3 a 5 están automatizados en `./deploy.sh <nombre-de-la-tv>` (desde `webos/`): compila, empaqueta, instala y abre la app. Sin argumento o con un nombre desconocido lista las TVs registradas. Después publica el `.ipk` como release de GitHub `v<versión>` (con `gh`), una sola vez por versión y solo si no hay cambios sin commitear y el commit está subido; si falla o se omite, la instalación en la TV no se ve afectada.
 
 Resultado esperado: aparece la app "eLMaTrIx" en la TV y empieza a rotar widgets. Si la pantalla queda negra, mirá la consola con `ares-inspect --device <nombre> --app com.elmatrix.tv --open`.
 
@@ -70,19 +74,78 @@ Se cubre con el build ES5, que incluye: Babel (sintaxis), `regenerator-runtime` 
 | Atrás | Salir de la app (lo maneja la TV) | Volver / cerrar |
 | Verde | **Fijar o liberar el modo actual** (ver abajo) | Borrar carácter (teclado en pantalla) |
 
-**Fijar el modo**: con Verde (o la primera fila de Ajustes, "Fijar modo actual") el modo que se está mostrando se queda en pantalla y **sigue animándose** sin reiniciarse; la rotación se detiene hasta que lo liberes. Izquierda/Derecha cambian de modo y el modo nuevo queda fijado; Amarillo pausa también si está fijado. Mientras está fijo aparece "Fijo" en la línea inferior, y un aviso al fijar y al liberar. Es solo de la sesión (no se guarda). La música no cambia (un Navidad fijado mantiene la música navideña). Los modos con contenido de duración propia (frases que se desplazan, pantallas "Sin conexión") se repiten sin pausa en vez de estirarse.
+**Fijar el modo**: con Verde (o la primera fila de Ajustes, "Fijar modo actual") el modo que se está mostrando se queda en pantalla y **sigue animándose** sin reiniciarse; la rotación se detiene hasta que lo liberes. Izquierda/Derecha cambian de modo y el modo nuevo queda fijado; Amarillo pausa también si está fijado. Mientras está fijo aparece "Fijo" en la línea inferior, y un aviso al fijar y al liberar. **Navidad es la excepción pensada**: al fijarlo se queda el *modo* (no pasa al siguiente) pero las **escenas de dentro siguen rotando** con su duración, fundidos y orden normales (aleatorio sin repetir la anterior) y la visita no termina mientras esté fijo; el aviso dice «las escenas siguen rotando». Amarillo (pausa) congela todo, también la rotación de escenas. Al liberar, la visita vuelve a su lógica normal y termina cuando acaba la escena en curso y se cumplió «Escenas por visita». Un widget declara este comportamiento con la propiedad `pinRotatesInternally`; ningún otro modo es una galería interna. Es solo de la sesión (no se guarda). La música no cambia (un Navidad fijado mantiene la música navideña). Los modos con contenido de duración propia (frases que se desplazan, pantallas "Sin conexión") se repiten sin pausa en vez de estirarse.
 
 En el escritorio: flechas, Enter, Esc, y las letras `r`, `y`, `g`, `b` como teclas de color; Espacio pausa.
 
 ## Widgets
 
-Reloj, Reloj mundial, **Reloj Tetris**, Cuenta regresiva, Cotizaciones (CoinGecko + dolarapi.com), Pronóstico (Open-Meteo), Deportes (TheSportsDB), Frases positivas, Palabra y Pixel art (escena de día/noche, **Navidad** y Snake).
+Reloj, Reloj mundial, **Reloj Tetris**, Cuenta regresiva, Cotizaciones (CoinGecko + dolarapi.com), Pronóstico (Open-Meteo), Deportes (TheSportsDB), Frases positivas, Palabra y Pixel art (escena de día/noche y Snake; la Navidad es un modo aparte).
+
+El **Acuario**: los peces miran hacia donde nadan (la cabeza va delante, la cola detrás) en las dos direcciones y los dos tamaños de sprite.
 
 Modos visuales (no necesitan red): **Navidad** (galería de 15 escenas, ver abajo), **Lluvia Matrix**, **Chimenea**, **Acuario**, **Fuegos artificiales**, **Plasma**, **Juego de la vida** (se reinicia solo si se estanca), **Estrellas** y **Visualizador de música** (barras de espectro; si no hay sonido muestra un espectro simulado).
 
 Fotos y videos reales del NAS (necesitan un servidor en el NAS, vienen desactivados): **Fotos familiares**, **Videos familiares** y **Navidad en video** (ver abajo).
 
 **Noticias** (titulares de Google Noticias por tema; también necesita el servidor del NAS y viene desactivado, ver abajo).
+
+### Listas y buscadores en Ajustes (todo con el mando)
+
+Los ajustes comparten tres piezas, todas manejables solo con el mando:
+
+- **Editor de listas** (Frases positivas, Palabra, Reloj mundial, Cuenta regresiva): cada elemento se edita con OK, **Amarillo** lo borra, **+ Añadir** crea uno nuevo y Izquierda/Derecha saltan de 10 en 10 en listas largas (arriba a la derecha se ve el total y la posición, por ejemplo `252 elementos · 14/252`). En las listas con valores originales aparece **Restaurar lista original**; pide una segunda confirmación (OK de nuevo) y cualquier otra tecla la cancela.
+- **Buscador** (ciudades del reloj mundial, ciudad del pronóstico, equipo de deportes): una fila de filtro (región o deporte, con Izquierda/Derecha), una fila **Buscar** (OK abre el teclado en pantalla; los resultados se actualizan mientras escribes) y la lista de resultados. Muestra **Buscando…**, **Sin resultados** o **Sin conexión** según el caso.
+- **Selector de fecha** (Cuenta regresiva): tres columnas día / mes / año; Izquierda/Derecha cambian de columna y Arriba/Abajo el valor. Nunca deja una fecha imposible (31 de febrero se ajusta solo).
+
+| Widget | Qué se edita |
+|--------|--------------|
+| Frases positivas | **Lista de frases** (hasta 300, 160 caracteres cada una). Valores originales: las 56 de siempre. Si la lista queda vacía se usan las originales |
+| Palabra | **Lista de palabras** (hasta 600). Valores originales: las 252 de siempre. Si queda vacía se usan las originales |
+| Reloj mundial | **Ciudades**: se elige de una lista incorporada de 266 ciudades en español, agrupadas por región y en orden alfabético (con filtro por región y por texto). Hasta 6. Por defecto Barcelona, Rosario y Tokio |
+| Cuenta regresiva | **Eventos**: nombre (teclado) + fecha (selector). Se muestran **todos**, ordenados por fecha |
+| Pronóstico | **Ciudad**: búsqueda mundial con Open-Meteo (nombre, región y país; guarda coordenadas y zona horaria) |
+| Deportes | **Equipo**: filtro de deporte (en español) + búsqueda por nombre |
+
+**Reloj mundial y entradas sin zona** (1.6.2): una ciudad guardada solo con el nombre (versiones antiguas, escritura libre) ya no desaparece. Al cargar los ajustes se busca su zona por el nombre en la lista de ciudades (sin importar mayúsculas ni acentos; también «New York», «London»…) y se corrige sola; si no se puede (nombre desconocido o ambiguo, p. ej. «Córdoba») el widget la muestra igualmente con «ZONA NO VÁLIDA» y en Ajustes aparece como «(sin zona: elige una ciudad)»: OK abre el buscador para arreglarla y Amarillo la borra. Las ciudades solo se añaden con el buscador, nunca con texto libre.
+
+Los ajustes guardados con versiones anteriores siguen funcionando: la ciudad de texto del pronóstico se convierte una vez en una ciudad con coordenadas (se busca sola la primera vez que el widget se muestra con red), el equipo guardado como texto se busca y se recuerda con su identificador, y las listas de zonas y eventos conservan su formato `Nombre|Zona` / `Nombre|AAAA-MM-DD`.
+
+Horas del reloj mundial en webOS 3 (Chromium 38): no se confía en `Intl` para zonas horarias, así que **las 266 ciudades** (169 zonas IANA distintas) usan la tabla propia de `js/zones.js` (desplazamientos y reglas de horario de verano UE, EE. UU., Australia, Nueva Zelanda, Chile, Israel y Egipto). Una prueba compara la tabla con `Intl` de Node para todas las ciudades durante 2026 y 2027, con muestreo horario alrededor de los cambios de hora. Quedaron fuera las zonas con reglas que la tabla no modela (Marruecos, Cuba, Líbano, Groenlandia, Azores…).
+
+### Rendimiento: medidor y modo rendimiento
+
+**Mostrar rendimiento** (Ajustes, sección general; también la tecla **INFO** del mando o la letra `i` en el escritorio) muestra abajo, en el centro de la línea inferior (entre el crédito y la versión, junto a «Fijo» sin solaparse), una línea como:
+
+`Lluvia Matrix · 30 fps · 4.2 ms (máx 9) · carga 13% · lag 2 ms · mem 38 MB`
+
+- **fps**: fotogramas realmente presentados por segundo (ventana de 1 s).
+- **ms (máx)**: coste medio y máximo por fotograma = tiempo de dibujo del widget + tiempo de pintar los LEDs.
+- **carga**: *estimación*, no es CPU real (una app web no puede leerla): milisegundos ocupados en el último segundo (dibujo + pintado) divididos por 1000, entre 0 y 100. Sirve para **comparar unos modos con otros**.
+- **lag**: retraso medio de un temporizador de 1 s (cuánto tarda el bucle de eventos en atender), otra pista de saturación.
+- **mem**: memoria JS usada, solo si el navegador ofrece `performance.memory` (Chromium 38 sí); si no, `mem n/d`.
+
+El texto se actualiza una vez por segundo y solo si cambió, así que el propio medidor casi no cuesta. En **Ajustes → Rendimiento por modo** hay una lista de solo lectura, ordenada de más a menos coste, con el promedio, el máximo y los fotogramas medidos de cada modo desde que arrancó la app (OK sobre un modo reinicia su medida; «Reiniciar todas las medidas» borra todo). El ajuste se guarda y se aplica al instante.
+
+**Modo rendimiento** (Ajustes, general; se guarda y se aplica al instante, reiniciando el modo en pantalla):
+
+| Nivel | Rejilla de LEDs | Aspecto | Fotogramas | Partículas |
+|-------|-----------------|---------|------------|------------|
+| Normal | 192 columnas | LEDs redondos con brillo | los de cada widget (hasta 30) | 100 % |
+| Ahorro | 128 columnas (LED 1,5 veces mayor) | redondos, sin brillo | máx. 20 | 60 % |
+| Mínimo | 96 columnas (LED 2 veces mayor) | cuadrados planos, sin brillo | máx. 12 | 30 % |
+
+Los widgets usan la rejilla que haya (ajustan sus textos con las fuentes disponibles). Las escenas de **Navidad** están dibujadas sobre una rejilla de diseño de 192x100: en Ahorro y Mínimo se dibujan en esa rejilla fuera de pantalla y se **reducen con un filtro de caja** (sin recortar nada, centradas). Los widgets pesados (fuegos artificiales, estrellas, acuario, chimenea, escenas de Navidad) reducen su número de partículas con el factor de calidad (`ctx.quality`) sin dejar de animarse; el acuario omite los rayos de luz. No se incluyó un nivel «Auto» (bajar solo de nivel): habría que decidir con medidas ruidosas de una TV real y se prefirió dejarlo manual.
+
+### Cuenta regresiva: muchos eventos
+
+Hasta 4 eventos caben en la misma pantalla; con más se muestran **de 5 en 5**, con un indicador `1/3` arriba a la derecha, cambiando de página cada 6 segundos. El widget dura como mínimo lo necesario para enseñar todas las páginas (aunque la **Duración** configurada sea menor). Los eventos pasados solo se ocultan si **Mostrar eventos pasados** está en No (se indica `+N ocultos`); un evento con fecha inválida se muestra al final como «FECHA INVÁLIDA» en vez de desaparecer; los de la misma fecha mantienen el orden de la lista.
+
+### Deportes
+
+Se muestra, por páginas de 5 segundos con indicador `1/4`: **últimos resultados** (con marcador, en verde/amarillo/rojo según ganó, empató o perdió el equipo), **próximos partidos** (fecha y hora local), **clasificación** de su liga (siempre incluye al equipo) y **ficha** (estadio, liga, país, deporte, posición). La clave de API por defecto es `123` (la clave `3` antigua se convierte en `123`).
+
+Limitaciones de la capa gratuita de TheSportsDB (medidas con la clave `123`): `eventslast` y `eventsnext` devuelven **1 partido** cada uno; para completar se usan también los últimos y próximos partidos de la liga del equipo (`eventspastleague` y `eventsnextleague`, filtrados por equipo), así que normalmente se ven 2 resultados y 1-2 próximos; la clasificación trae solo las **5 primeras** filas; `all_sports.php` devuelve solo Fútbol y Automovilismo (la lista de deportes del buscador incluye también los habituales, con nombre en español); la búsqueda de equipos devuelve **un solo equipo** por consulta; y hay un límite de unas 30 peticiones por minuto (Cloudflare responde 429). Con límite alcanzado el widget muestra lo que consiguió o «Sin conexión» y reintenta en la siguiente vuelta; los datos se guardan en caché (equipo 24 h, partidos 10 min, clasificación 1 h).
 
 ### Reloj Tetris
 
@@ -102,7 +165,7 @@ El widget **Navidad** muestra escenas navideñas animadas, todas dibujadas con c
 | Corona de Adviento | Aurora boreal sobre pinos | Pingüinos y osos polares |
 | Chocolate caliente | Bolas del árbol | Año Nuevo ("Feliz <año>": en enero el año que empieza, el resto del año el próximo) |
 
-Opciones en Ajustes (se pueden editar solo con el mando): **Duración** de cada escena (6 a 60 s, por defecto 18), **Escenas por visita** (por defecto 4), **Orden de las escenas** (aleatorio, sin repetir la misma dos veces seguidas, o secuencial) y un interruptor **Escena: …** por cada una (todas activas; si apagás todas se usan todas). Con **Fijar modo** (Verde) la escena actual se queda y sigue animándose. El estilo `Navidad` de Pixel art sigue existiendo y es la primera escena.
+Opciones en Ajustes (se pueden editar solo con el mando): **Duración** de cada escena (6 a 60 s, por defecto 18), **Escenas por visita** (por defecto 4), **Orden de las escenas** (aleatorio, sin repetir la misma dos veces seguidas, o secuencial) y un interruptor **Escena: …** por cada una (todas activas; si apagás todas se usan todas). Con **Fijar modo** (Verde) el modo se queda y las escenas siguen rotando entre sí (ver *Fijar el modo*). Pixel art ya no incluye la escena navideña: está solo en este modo. Un estilo `Navidad` guardado en Pixel art pasa a `Al azar`.
 
 ### Fotos y videos del NAS: Fotos familiares, Videos familiares y Navidad en video
 
@@ -186,7 +249,7 @@ Cómo funciona:
 - **Radio en línea**: reproduce una emisora ambient de [SomaFM](https://somafm.com) (MP3 de 128 kbps) o, si la elegís, **Kiss FM España** ([kissfm.es](https://kissfm.es), MP3 de 56 kbps). Necesita internet. La URL de Kiss FM redirige a la emisión real con un permiso firmado que caduca; la TV sigue las redirecciones sola y la app vuelve a pedir la URL en cada reconexión.
 - **Sin conexión o si falla la emisora**: reintenta a los 2 s y 4 s; tras 3 fallos seguidos, o si la TV no tiene red, pasa a la **música incluida** (`assets/music/ambient.mp3`, en bucle). Cada 3 minutos comprueba en silencio si la radio responde y, si es así, hace el cambio con fundidos.
 - **Música incluida**: dos pistas MP3 de unos 4,5 minutos (`ambient.mp3` y `christmas.mp3`, ~2,2 MB cada una, 64 kbps mono 32 kHz) generadas por nosotros con síntesis (pads suaves, campanitas, reverb y eco). Son **versiones propias de melodías de dominio público**, sin licencia de terceros.
-- **Navidad**: al mostrarse el modo Navidad de Pixel art, la música pasa a `christmas.mp3`: Noche de paz, Away in a Manger, Oh abeto, Jingle Bells (lento) y We Wish You a Merry Christmas (lento), con tonalidad, octava y voz distintas en cada pasada. No necesita internet. La opción "Radio: Christmas Lounge" es música *lounge* navideña, no villancicos clásicos.
+- **Navidad**: al mostrarse el modo Navidad, la música pasa a `christmas.mp3`: Noche de paz, Away in a Manger, Oh abeto, Jingle Bells (lento) y We Wish You a Merry Christmas (lento), con tonalidad, octava y voz distintas en cada pasada. No necesita internet. La opción "Radio: Christmas Lounge" es música *lounge* navideña, no villancicos clásicos.
 - **Un solo elemento a la vez**: los cambios son secuenciales (baja el volumen del actual, se cambia la fuente y sube el nuevo), nunca dos sonando juntos.
 - **Visualizador**: usa el analizador de audio solo en navegadores modernos. En la TV siempre usa el espectro simulado (y también si el analizador lee solo ceros durante ~2 s).
 - **Sonido bloqueado**: si el motor web no deja iniciar el audio sin interacción, aparece "Pulsa OK para activar el sonido" y arranca con la primera tecla.

@@ -47,7 +47,7 @@
       var cell = 2, fw = Math.floor((inR - inL) / cell), fh = Math.floor((inB - inT) / cell);
       var heat = new Uint8Array(fw * fh);
       var embers = [];
-      for (i = 0; i < 28; i++) embers.push({ x: 0, y: 0, vx: 0, vy: 0, life: 0 });
+      for (i = 0; i < ctx.count(28, 6); i++) embers.push({ x: 0, y: 0, vx: 0, vy: 0, life: 0 });
       var last = 0, acc = 0, flicker = 0.8;
       await ctx.loop(ctx.cfg.duration, 24, function (t) {
         var dt = Math.min(0.1, t - last); last = t; acc += dt;

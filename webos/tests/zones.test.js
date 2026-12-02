@@ -49,3 +49,34 @@ test('default catalog zones are all in the fallback table', () => {
   const zones = C.byId('worldclock').fields[0].def.map(s => s.split('|')[1]);
   zones.forEach(z => assert.ok(Z.known(z), z));
 });
+
+// Every selectable city of the world clock picker must be covered by the fallback and agree with Intl.
+test('every city of the picker is in the fallback table and matches Intl over 2026-2027', () => {
+  const Ci = require('../js/cities.js');
+  assert.ok(Ci.CITIES.length >= 200, 'a few hundred cities');
+  const zones = Ci.zones();
+  zones.forEach(z => assert.ok(Z.known(z), 'fallback lacks ' + z));
+  const dates = [];
+  // weekly samples over two years at an awkward hour, plus hourly samples around every switch candidate (Mar, Apr, Sep, Oct, Nov)
+  for (let t = Date.UTC(2026, 0, 1, 5, 17); t < Date.UTC(2028, 0, 1); t += 7 * 86400000) dates.push(new Date(t));
+  for (const y of [2026, 2027]) for (const m of [2, 3, 8, 9, 10]) for (let d = 1; d <= 31; d++) for (let h = 0; h < 24; h += 2) {
+    const t = Date.UTC(y, m, d, h, 0, 0); if (new Date(t).getUTCMonth() === m) dates.push(new Date(t));
+  }
+  const bad = [];
+  zones.forEach(zone => {
+    for (const date of dates) {
+      const want = U.intlParts(date, zone), got = Z.parts(date, zone);
+      if (JSON.stringify(want) !== JSON.stringify(got)) { bad.push(zone + ' @ ' + date.toISOString()); break; }
+    }
+  });
+  assert.deepStrictEqual(bad, []);
+});
+
+test('city filter is accent and case insensitive and sorted by name inside regions', () => {
+  const Ci = require('../js/cities.js');
+  assert.ok(Ci.filter('sao paulo').some(c => c.name === 'São Paulo'));
+  assert.ok(Ci.filter('CORDOBA').length >= 2);
+  const eu = Ci.filter('', 'Europa').map(c => Ci.norm(c.name));
+  assert.deepStrictEqual(eu.slice().sort(), eu);
+  assert.deepStrictEqual(Ci.filter('zzzz'), []);
+});

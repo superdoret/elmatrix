@@ -11,9 +11,11 @@
     { id: 'dronezone', label: 'SomaFM: Drone Zone', url: 'https://ice1.somafm.com/dronezone-128-mp3', trim: 0.7, kind: 'ambient' },
     { id: 'deepspaceone', label: 'SomaFM: Deep Space One', url: 'https://ice1.somafm.com/deepspaceone-128-mp3', trim: 0.7, kind: 'ambient' },
     { id: 'spacestation', label: 'SomaFM: Space Station Soma', url: 'https://ice1.somafm.com/spacestation-128-mp3', trim: 0.7, kind: 'ambient' },
-    // Kiss FM Espana: commercial pop/dance radio (ads, talk), NOT ambient. The plain URL redirects (with a signed, expiring
+    // cors: false = the host sends no CORS headers on its redirect chain, so the element must NOT be requested with crossOrigin
+    // (an anonymous request fails with MEDIA_ERR_SRC_NOT_SUPPORTED), cannot feed the Web Audio analyser (it would output silence)
+    // and cannot be probed with XHR. Kiss FM España: commercial pop/dance radio (ads, talk), NOT ambient. The plain URL redirects (with a signed, expiring
     // token) to the real MP3 stream; the TV's media pipeline follows the redirects, so every (re)connect sets src again.
-    { id: 'kissfm', label: 'Kiss FM España (radio comercial, con anuncios)', url: 'https://bbkissfm.kissfmradio.cires21.com/bbkissfm.mp3', trim: 1.0, kind: 'ambient' },
+    { id: 'kissfm', label: 'Kiss FM España (radio comercial, con anuncios)', url: 'https://bbkissfm.kissfmradio.cires21.com/bbkissfm.mp3', trim: 1.0, kind: 'ambient', cors: false },
     { id: 'christmas', label: 'The Christmas Lounge', url: 'https://ice1.somafm.com/christmas-128-mp3', trim: 0.7, kind: 'christmas' },
     { id: 'xmasinfrisko', label: 'Xmas in Frisko', url: 'https://ice1.somafm.com/xmasinfrisko-128-mp3', trim: 0.7, kind: 'christmas' }
   ];

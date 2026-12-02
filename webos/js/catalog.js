@@ -3,6 +3,8 @@
   'use strict';
   var E = g.ELM = g.ELM || {};
   var STATIONS = E.stations || require('./music/stations.js');
+  var DATA = E.data || require('./data.js'); // default phrases and words
+  var PERF = E.perf || require('./perf.js');  // performance levels
 
   function opts() {
     var out = [];
@@ -36,16 +38,21 @@
       c[1], visitDuration()];
   }
 
-  var CITY_PRESETS = ['Barcelona', 'Madrid', 'Buenos Aires', 'Rosario', 'Córdoba', 'Montevideo', 'Santiago', 'Lima', 'Bogotá', 'Ciudad de México'];
-  var TEAM_PRESETS = ['Barcelona', 'Real Madrid', 'Boca Juniors', 'River Plate', 'Rosario Central', 'Atletico Madrid', 'Arsenal', 'Manchester City'];
+  // Default places and teams (structured values; the pickers in the settings screen produce the same shape)
+  var DEFAULT_PLACE = { name: 'Barcelona', lat: 41.38879, lon: 2.15899, timezone: 'Europe/Madrid', region: 'Cataluña', country: 'España' };
+  var DEFAULT_TEAM = { id: '133739', name: 'Barcelona', sport: 'Soccer', league: 'Spanish La Liga', leagueId: '4335', country: 'Spain' };
 
   var WIDGETS = [
     { id: 'phrases', name: 'Frases positivas', description: 'Frases positivas con efectos de color.', category: 'Texto', network: false, def_enabled: true,
       fields: [
-        { key: 'speed', label: 'Velocidad', type: 'select', def: 90, options: opts([60, 'Lenta'], [90, 'Normal'], [130, 'Rápida']) }
+        { key: 'speed', label: 'Velocidad', type: 'select', def: 90, options: opts([60, 'Lenta'], [90, 'Normal'], [130, 'Rápida']) },
+        { key: 'phrases', label: 'Lista de frases', type: 'list', def: DATA.phrases, max: 300, maxLen: 160, restore: true,
+          help: 'OK: editar frase  ·  Si la lista queda vacía se usan las originales.' }
       ] },
     { id: 'word', name: 'Palabra', description: 'Una palabra aleatoria que entra deslizándose.', category: 'Texto', network: false, def_enabled: true,
-      fields: [duration(8, 3, 60)] },
+      fields: [duration(8, 3, 60),
+        { key: 'words', label: 'Lista de palabras', type: 'list', def: DATA.words, max: 600, maxLen: 24, restore: true,
+          help: 'OK: editar palabra  ·  Si la lista queda vacía se usan las originales.' }] },
     { id: 'clock', name: 'Reloj', description: 'Hora y fecha en grande.', category: 'Reloj', network: false, def_enabled: true,
       fields: [
         { key: 'format24h', label: 'Formato 24 horas', type: 'bool', def: true },
@@ -59,14 +66,15 @@
       ] },
     { id: 'worldclock', name: 'Reloj mundial', description: 'Hora actual en varias ciudades.', category: 'Reloj', network: false, def_enabled: true,
       fields: [
-        { key: 'zones', label: 'Zonas horarias', type: 'list', def: ['Barcelona|Europe/Madrid', 'Rosario|America/Argentina/Cordoba', 'Tokyo|Asia/Tokyo'],
-          help: 'Una por línea con el formato Etiqueta|Zona.' },
+        { key: 'zones', label: 'Ciudades', type: 'list', def: ['Barcelona|Europe/Madrid', 'Rosario|America/Argentina/Cordoba', 'Tokyo|Asia/Tokyo'],
+          itemEditor: 'city', max: 6, help: 'Se muestran hasta 6 ciudades. Añade con + Añadir y elige de la lista.' },
         { key: 'format24h', label: 'Formato 24 horas', type: 'bool', def: true },
         duration(10)
       ] },
     { id: 'countdown', name: 'Cuenta regresiva', description: 'Días que faltan para tus fechas importantes.', category: 'Reloj', network: false, def_enabled: true,
       fields: [
-        { key: 'events', label: 'Eventos', type: 'list', def: ['Año nuevo|2027-01-01'], help: 'Uno por línea con el formato Nombre|AAAA-MM-DD.' },
+        { key: 'events', label: 'Eventos', type: 'list', def: ['Año nuevo|2027-01-01'], itemEditor: 'event', max: 60,
+          help: 'Cada evento tiene un nombre y una fecha que eliges con las flechas.' },
         { key: 'show_past', label: 'Mostrar eventos pasados', type: 'bool', def: false },
         duration(8)
       ] },
@@ -81,13 +89,13 @@
       ] },
     { id: 'forecast', name: 'Pronóstico', description: 'Pronóstico de los próximos días.', category: 'Información', network: true, def_enabled: true,
       fields: [
-        { key: 'city', label: 'Ciudad', type: 'text', def: 'Barcelona', presets: CITY_PRESETS },
+        { key: 'place', label: 'Ciudad', type: 'place', picker: 'places', legacy: 'city', def: DEFAULT_PLACE, help: 'OK: buscar otra ciudad en el mundo.' },
         { key: 'days', label: 'Días', type: 'select', def: 3, options: opts([2, '2 días'], [3, '3 días'], [4, '4 días'], [5, '5 días']) },
         duration(12)
       ] },
-    { id: 'sports', name: 'Deportes', description: 'Último resultado y próximo partido de un equipo.', category: 'Información', network: true, def_enabled: true,
+    { id: 'sports', name: 'Deportes', description: 'Últimos resultados, próximos partidos y clasificación de un equipo.', category: 'Información', network: true, def_enabled: true,
       fields: [
-        { key: 'team', label: 'Equipo', type: 'text', def: 'Barcelona', presets: TEAM_PRESETS },
+        { key: 'team', label: 'Equipo', type: 'team', picker: 'teams', legacy: 'team', def: DEFAULT_TEAM, help: 'OK: elegir deporte y buscar equipo.' },
         { key: 'api_key', label: 'Clave de API', type: 'text', def: '123', help: 'Clave de TheSportsDB (la gratuita actual es 123).' },
         duration(12)
       ] },
@@ -101,9 +109,9 @@
         { key: 'duration', label: 'Duración de la visita (segundos)', type: 'number', def: 60, min: 10, max: 600, step: 5,
           help: 'Cuánto dura cada visita; la siguiente sigue con el próximo titular.' }
       ] },
-    { id: 'pixelart', name: 'Pixel art', description: 'Escena de día y noche, Navidad o un Snake que juega solo.', category: 'Entretenimiento', network: false, def_enabled: true,
+    { id: 'pixelart', name: 'Pixel art', description: 'Escena de día y noche o un Snake que juega solo.', category: 'Entretenimiento', network: false, def_enabled: true,
       fields: [
-        { key: 'style', label: 'Estilo', type: 'select', def: 'random', options: opts(['scene', 'Escena'], ['snake', 'Snake'], ['navidad', 'Navidad'], ['random', 'Al azar']) },
+        { key: 'style', label: 'Estilo', type: 'select', def: 'random', options: opts(['scene', 'Escena'], ['snake', 'Snake'], ['random', 'Al azar']) },
         { key: 'show_clock', label: 'Mostrar hora', type: 'bool', def: true },
         duration(20)
       ] },
@@ -167,7 +175,21 @@
     { key: 'christmas_source', label: 'Música en Navidad', type: 'select', def: 'carols',
       options: opts(['carols', 'Villancicos (incluidos)'], ['radio', 'Radio: Christmas Lounge (lounge navideño)']) },
     { key: 'nas_url', label: 'Servidor NAS', type: 'text', format: 'url', def: '',
-      help: 'Dirección del servidor de fotos, por ejemplo http://192.168.18.10:8099' }
+      help: 'Dirección del servidor de fotos, por ejemplo http://192.168.18.10:8099' },
+    { key: 'perf_mode', label: 'Modo rendimiento', type: 'select', def: 'normal',
+      options: PERF.ORDER.map(function (id) { return { value: id, label: PERF.LEVELS[id].label, description: PERF.LEVELS[id].description }; }) },
+    { key: 'perf_overlay', label: 'Mostrar rendimiento', type: 'bool', def: false,
+      help: 'Muestra abajo, en el centro, los fotogramas por segundo, el coste por fotograma, la carga estimada y la memoria. La tecla INFO también lo activa.' }
+  ];
+
+  /* Menu grouping only (the rotation order is WIDGETS). Every widget id must appear in exactly one category; a test enforces it. */
+  var CATEGORIES = [
+    { name: 'Relojes y tiempo', ids: ['countdown', 'clock', 'worldclock', 'tetris'] },
+    { name: 'Información', ids: ['rates', 'sports', 'news', 'forecast'] },
+    { name: 'Textos', ids: ['phrases', 'word'] },
+    { name: 'Familia y NAS', ids: ['fotos', 'navidadvideo', 'videos'] },
+    { name: 'Navidad y arte', ids: ['navidad', 'pixelart'] },
+    { name: 'Ambiente y animaciones', ids: ['aquarium', 'fireplace', 'starfield', 'fireworks', 'life', 'matrixrain', 'plasma', 'visualizer'] }
   ];
 
   function byId(id) {
@@ -175,7 +197,7 @@
     return null;
   }
 
-  var api = { WIDGETS: WIDGETS, GLOBAL_FIELDS: GLOBAL_FIELDS, byId: byId };
+  var api = { WIDGETS: WIDGETS, CATEGORIES: CATEGORIES, GLOBAL_FIELDS: GLOBAL_FIELDS, byId: byId };
   E.catalog = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : global);
