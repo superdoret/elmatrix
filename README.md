@@ -264,5 +264,9 @@ En una Raspberry Pi lenta (sobre todo la Pi Zero, de un solo núcleo) el refresc
 
 - **Ralentizar GPIO** (0 a 4, por defecto 1): un valor más bajo da más refresco. Súbelo solo si el panel muestra basura o píxeles fantasma. En una Pi Zero usa 0 o 1.
 - **Bits de color PWM** (1 a 11, por defecto 7): menos bits dan más refresco y menos parpadeo, a costa de menos niveles de color. En una Pi Zero prueba 5 o 6.
+- **Tipo de chip del panel** (Normal o FM6126A, por defecto Normal): muchos paneles chinos usan el chip FM6126A y, sin esta opción, muestran destellos o líneas fuertes aunque bajes el brillo.
+- **Direccionamiento de filas** (Normal, AB, Fila directa o ABC, por defecto Normal): cámbialo solo si las líneas aparecen en lugares equivocados o duplicadas.
+
+Orden recomendado para probar: primero apaga el audio (ver abajo), después prueba el tipo de chip FM6126A y, solo si siguen las líneas, el direccionamiento de filas. Cada cambio se aplica desde el siguiente widget.
 
 Además, el audio de la Pi debe estar apagado, porque usa el mismo hardware que el panel: en `/boot/config.txt` (o `/boot/firmware/config.txt`) pon `dtparam=audio=off` y crea `/etc/modprobe.d/blacklist-rgb-matrix.conf` con `blacklist snd_bcm2835`; luego reinicia la Pi. Para medir el refresco, pasa `--led-show-refresh` a `main.py`. Los argumentos que pases por línea de comandos tienen prioridad sobre estos ajustes.

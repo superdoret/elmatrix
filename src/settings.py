@@ -42,6 +42,18 @@ GLOBAL_FIELDS = (
           "Solo en el panel real. Menos bits dan más refresco y menos líneas parpadeando, "
           "pero menos niveles de color (7 se ve bien; en una Pi Zero prueba 5 o 6). "
           "Se aplica desde el próximo widget.", min=1, max=11, step=1),
+    Field("panel_type", "Tipo de chip del panel", "select", "",
+          "Solo en el panel real. Tipo de chip del panel. Probá FM6126A si ves destellos o líneas "
+          "fuertes aunque bajes el brillo. Se aplica desde el próximo widget.",
+          options=({"value": "", "label": "Normal"},
+                   {"value": "FM6126A", "label": "FM6126A"})),
+    Field("row_addr_type", "Direccionamiento de filas", "select", 0,
+          "Solo en el panel real. Cámbialo solo si las líneas aparecen en lugares equivocados o "
+          "duplicadas. Se aplica desde el próximo widget.",
+          options=({"value": 0, "label": "Normal"},
+                   {"value": 1, "label": "AB"},
+                   {"value": 2, "label": "Fila directa"},
+                   {"value": 3, "label": "ABC"})),
     Field("order", "Orden", "select", "shuffle",
           "Cómo se eligen los widgets de la rotación.",
           options=({"value": "shuffle", "label": "Aleatorio"},

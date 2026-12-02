@@ -16,6 +16,17 @@ class SettingsTest(DataDirTestCase):
         out = settings.set_global({"gpio_slowdown": 0, "pwm_bits": 11})
         self.assertEqual((out["gpio_slowdown"], out["pwm_bits"]), (0, 11))
 
+    def test_panel_chip_settings(self):
+        g = settings.get_global()
+        self.assertEqual((g["panel_type"], g["row_addr_type"]), ("", 0))
+        out = settings.set_global({"panel_type": "FM6126A", "row_addr_type": 3})
+        self.assertEqual((out["panel_type"], out["row_addr_type"]), ("FM6126A", 3))
+        out = settings.set_global({"row_addr_type": "2"})
+        self.assertEqual(out["row_addr_type"], 2)
+        for bad in ({"panel_type": "foo"}, {"row_addr_type": 4}, {"row_addr_type": "x"}):
+            with self.assertRaises(settings.SettingsError):
+                settings.set_global(bad)
+
     def test_panel_tuning_defaults_for_old_settings_file(self):
         with open(os.path.join(self.data_dir, "settings.json"), "w") as fh:
             json.dump({"global": {"brightness": 40}}, fh)
@@ -25,7 +36,8 @@ class SettingsTest(DataDirTestCase):
     def test_defaults(self):
         self.assertEqual(settings.get_global(),
                          {"pause_seconds": 2, "brightness": 30, "order": "shuffle",
-                          "gpio_slowdown": 1, "pwm_bits": 7})
+                          "gpio_slowdown": 1, "pwm_bits": 7,
+                          "panel_type": "", "row_addr_type": 0})
         self.assertTrue(settings.is_enabled("word"))
         self.assertFalse(settings.is_enabled("notifications"))
         self.assertFalse(settings.is_enabled("nope"))

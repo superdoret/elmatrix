@@ -27,6 +27,29 @@ class HardwareArgsTest(DataDirTestCase):
         self.assertIn("--led-slowdown-gpio=3", args)
         self.assertIn("--led-pwm-bits=5", args)
 
+    def test_chip_flags_only_when_not_default(self):
+        args = runner.ModeRunner(simulator=False).build_base_args()
+        self.assertFalse([a for a in args if a.startswith("--led-panel-type")])
+        self.assertFalse([a for a in args if a.startswith("--led-row-addr-type")])
+        settings.set_global({"panel_type": "FM6126A", "row_addr_type": 2})
+        args = runner.ModeRunner(simulator=False).build_base_args()
+        self.assertIn("--led-panel-type=FM6126A", args)
+        self.assertIn("--led-row-addr-type=2", args)
+
+    def test_chip_flags_reach_matrix_options(self):
+        import base
+        settings.set_global({"panel_type": "FM6126A", "row_addr_type": 3})
+        b = base.Base()
+        b.args = b.parser.parse_args(runner.ModeRunner(simulator=False).build_base_args())
+        o = b.build_options()
+        self.assertEqual((o.panel_type, o.row_address_type), ("FM6126A", 3))
+
+    def test_cli_overrides_chip_settings(self):
+        import catalog
+        settings.set_global({"panel_type": "FM6126A"})
+        r = runner.ModeRunner(simulator=False, extra_args=["--led-panel-type="])
+        self.assertEqual(_parse(r.build_args(catalog.WIDGETS[0])).led_panel_type, "")
+
     def test_keeps_other_base_args(self):
         args = runner.ModeRunner(simulator=False).build_base_args()
         for a in ("--led-cols=64", "--led-gpio-mapping=adafruit-hat"):

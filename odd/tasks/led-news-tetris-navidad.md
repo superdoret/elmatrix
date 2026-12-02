@@ -162,6 +162,14 @@ not just scaled.
 - RED: 201 tests, failures=4, errors=4. GREEN: Ran 201 tests, OK; smoke 11 widgets, 0 failures; headless panel:
   catalog lists both fields, PUT 2/6 saved, pwm_bits 12 and gpio_slowdown 5 -> 400; Playwright shows both fields.
 
+### T4b Panel chip type / row addressing (done; route: delegated writer)
+- Hypothesis: FM6126A-type driver chip. New global settings `panel_type` (Normal/FM6126A) and `row_addr_type`
+  (0 Normal, 1 AB, 2 Fila directa, 3 ABC), badged "Solo panel real"; `build_base_args()` adds
+  `--led-panel-type` only when non-empty and `--led-row-addr-type` only when non-zero; CLI still wins.
+  README section extended with the order to try (audio off -> FM6126A -> row addressing).
+- RED: failures=1, errors=4. GREEN: Ran 206 tests, OK; smoke 11 widgets, 0 failures; headless panel: catalog lists
+  both, PUT saved, panel_type "foo" -> 400.
+
 ## Next step
 T4 on the Pi: pull, restart the service once, then tune in the panel (try slowdown 0-1, bits 5-6) with audio off. On the Pi: pull, restart the service (catalog and settings schema changed),
 re-check cities in Clima actual / Pronóstico / Reloj mundial, and set the Noticias URL del NAS.

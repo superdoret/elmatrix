@@ -104,9 +104,15 @@ class ModeRunner(object):
         g = settings.get_global()
         brightness = 100 if self.simulator else g["brightness"]
         # Tuned from the web panel; read on every widget start, so no restart needed.
-        return list(BASE_ARGS) + ["--led-brightness=%d" % brightness,
+        args = list(BASE_ARGS) + ["--led-brightness=%d" % brightness,
                                   "--led-slowdown-gpio=%d" % g["gpio_slowdown"],
                                   "--led-pwm-bits=%d" % g["pwm_bits"]]
+        # Only sent when changed, so the defaults keep the library's behaviour.
+        if g["panel_type"]:
+            args.append("--led-panel-type=%s" % g["panel_type"])
+        if g["row_addr_type"]:
+            args.append("--led-row-addr-type=%d" % g["row_addr_type"])
+        return args
 
     def build_args(self, widget, extra_args=()):
         return (self.build_base_args() + list(widget.args)
