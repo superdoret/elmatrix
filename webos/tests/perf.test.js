@@ -134,9 +134,9 @@ test('settings screen: mode row shows a one-line description, overlay row is a t
 });
 
 // ---- levels, quality, fps cap -----------------------------------------------------------------------
-test('levels map to parameters: grid columns, LED style, fps cap, particle quality (more savings each step)', () => {
+test('levels map to parameters: LED style, fps cap, particle quality (more savings each step); the grid never changes', () => {
   const L = ['normal', 'ahorro', 'minimo'].map(P.level);
-  assert.deepStrictEqual(L.map(l => l.cols), [192, 128, 96]);
+  assert.deepStrictEqual(L.map(l => l.cols), [192, 192, 192], 'widgets lay out for 192 columns: a level must not change the logical grid');
   assert.deepStrictEqual(L.map(l => l.style), [0, 1, 2]);
   assert.deepStrictEqual(L.map(l => l.fpsCap), [60, 20, 12]);
   assert.deepStrictEqual(L.map(l => l.quality), [1, 0.6, 0.3]);
@@ -192,11 +192,11 @@ test('quality factor: ctx.count scales particles but never below the minimum; he
 });
 
 // ---- every widget on the coarse grids ---------------------------------------------------------------------
-const GRIDS = [[192, 101], [128, 67], [96, 43]]; // what a 1080p screen gives at 192 / 128 / 96 columns
+const GRIDS = [[192, 101, 'normal'], [192, 101, 'ahorro'], [192, 101, 'minimo']]; // every level draws on the same 192-column grid (1080p: 192x101)
 Object.keys(E.widgets).forEach(id => {
-  test('widget ' + id + ' draws non-empty frames on every performance grid (192x101, 128x67, 96x50) without errors', async () => {
-    for (const [w, hgt] of GRIDS) {
-      const lv = w === 192 ? 'normal' : w === 128 ? 'ahorro' : 'minimo', l = P.level(lv);
+  test('widget ' + id + ' draws non-empty frames on every performance level (192x101) without errors', async () => {
+    for (const [w, hgt, lv] of GRIDS) {
+      const l = P.level(lv);
       const h = harness(id, { duration: 3 }, { w, h: hgt, quality: l.quality, fpsCap: l.fpsCap });
       let maxLit = 0;
       for (let t = 0; t < 3600; t += 100) { h.clock.advance(100); await tick(); maxLit = Math.max(maxLit, lit(h.fb)); }
