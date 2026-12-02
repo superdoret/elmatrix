@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Build, package, install and launch eLMaTrIx on a registered webOS TV.
 # Usage: ./deploy.sh <tv-name>      (names come from `ares-setup-device --list`)
+# After a successful install it also publishes the .ipk as GitHub release v<version>, once per version, from a clean tree.
 set -euo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")"
@@ -42,3 +43,20 @@ echo "==> Abriendo ${app_id}"
 ares-launch --device "$device" "$app_id"
 
 echo "Listo: eLMaTrIx v${version} en ${device}."
+
+# Release: best effort (the TV already has the app), only for a committed tree and a version not released yet.
+publish_release() {
+  local tag="v${version}"
+  command -v gh >/dev/null 2>&1 || { echo "Release omitida: falta 'gh'."; return 0; }
+  if [ -n "$(git status --porcelain)" ]; then
+    echo "Release omitida: hay cambios sin commitear (el .ipk no corresponde a un commit)."; return 0
+  fi
+  if gh release view "$tag" >/dev/null 2>&1; then
+    echo "Release ${tag} omitida: ya existe (sube la versión en appinfo.json y package.json para publicar otra)."; return 0
+  fi
+  echo "==> Publicando release ${tag}"
+  gh release create "$tag" "$ipk" --target "$(git rev-parse HEAD)" --title "eLMaTrIx webOS ${version}" \
+    --notes "Paquete instalable de la app de TV: ares-install --device <tv> ${ipk##*/}" \
+    || echo "aviso: no se pudo publicar la release ${tag} (¿el commit está subido a GitHub?)."
+}
+publish_release

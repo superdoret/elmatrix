@@ -55,7 +55,7 @@ Requisitos: TV LG con webOS 3.x o superior, cuenta de LG Developer y la app **De
 4. Instalá: `ares-install --device <nombre> com.elmatrix.tv_1.6.2_all.ipk`
 5. Abrila: `ares-launch --device <nombre> com.elmatrix.tv`
 
-Los pasos 3 a 5 están automatizados en `./deploy.sh <nombre-de-la-tv>` (desde `webos/`): compila, empaqueta, instala y abre la app. Sin argumento o con un nombre desconocido lista las TVs registradas.
+Los pasos 3 a 5 están automatizados en `./deploy.sh <nombre-de-la-tv>` (desde `webos/`): compila, empaqueta, instala y abre la app. Sin argumento o con un nombre desconocido lista las TVs registradas. Después publica el `.ipk` como release de GitHub `v<versión>` (con `gh`), una sola vez por versión y solo si no hay cambios sin commitear y el commit está subido; si falla o se omite, la instalación en la TV no se ve afectada.
 
 Resultado esperado: aparece la app "eLMaTrIx" en la TV y empieza a rotar widgets. Si la pantalla queda negra, mirá la consola con `ares-inspect --device <nombre> --app com.elmatrix.tv --open`.
 
