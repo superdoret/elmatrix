@@ -120,6 +120,37 @@ test('settings model: navigate, adjust number and select with left/right', () =>
   assert.strictEqual(settings.global.order, 'shuffle');
 });
 
+const nameKey = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+test('catalog: every mode belongs to exactly one menu category', () => {
+  const C = E.catalog, seen = {};
+  C.CATEGORIES.forEach(c => c.ids.forEach(id => { assert.ok(C.byId(id), 'unknown id ' + id); seen[id] = (seen[id] || 0) + 1; }));
+  C.WIDGETS.forEach(w => assert.strictEqual(seen[w.id], 1, w.id + ' must be in exactly one category'));
+});
+
+test('settings model: the main menu groups modes by category, alphabetically inside each', () => {
+  const { m } = model();
+  const rows = m.view().rows, groups = [];
+  rows.forEach(r => { if (r.kind === 'header') groups.push({ name: r.label, items: [] }); else if (r.more && r.on !== undefined) groups[groups.length - 1].items.push(r.label); });
+  assert.deepStrictEqual(groups.map(g => g.name), E.catalog.CATEGORIES.map(c => c.name));
+  groups.forEach(g => {
+    assert.ok(g.items.length > 0);
+    assert.deepStrictEqual(g.items, g.items.slice().sort((a, b) => nameKey(a) < nameKey(b) ? -1 : nameKey(a) > nameKey(b) ? 1 : 0), g.name);
+  });
+});
+
+test('settings model: up/down skip the category headers', () => {
+  const { m } = model();
+  for (let i = 0; i < 60; i++) {
+    m.handleKey('down');
+    assert.notStrictEqual(m.view().rows[m.view().cursor].kind, 'header');
+  }
+  for (let i = 0; i < 60; i++) {
+    m.handleKey('up');
+    assert.notStrictEqual(m.view().rows[m.view().cursor].kind, 'header');
+  }
+});
+
 test('settings model: OK toggles a widget, right opens its options, back returns', () => {
   const { m, settings, saved } = model();
   for (let i = 0; i < 30 && m.view().rows[m.view().cursor].label !== 'Frases positivas'; i++) m.handleKey('down'); // first widget row

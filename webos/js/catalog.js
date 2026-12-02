@@ -182,12 +182,22 @@
       help: 'Muestra abajo, en el centro, los fotogramas por segundo, el coste por fotograma, la carga estimada y la memoria. La tecla INFO también lo activa.' }
   ];
 
+  /* Menu grouping only (the rotation order is WIDGETS). Every widget id must appear in exactly one category; a test enforces it. */
+  var CATEGORIES = [
+    { name: 'Relojes y tiempo', ids: ['countdown', 'clock', 'worldclock', 'tetris'] },
+    { name: 'Información', ids: ['rates', 'sports', 'news', 'forecast'] },
+    { name: 'Textos', ids: ['phrases', 'word'] },
+    { name: 'Familia y NAS', ids: ['fotos', 'navidadvideo', 'videos'] },
+    { name: 'Navidad y arte', ids: ['navidad', 'pixelart'] },
+    { name: 'Ambiente y animaciones', ids: ['aquarium', 'fireplace', 'starfield', 'fireworks', 'life', 'matrixrain', 'plasma', 'visualizer'] }
+  ];
+
   function byId(id) {
     for (var i = 0; i < WIDGETS.length; i++) if (WIDGETS[i].id === id) return WIDGETS[i];
     return null;
   }
 
-  var api = { WIDGETS: WIDGETS, GLOBAL_FIELDS: GLOBAL_FIELDS, byId: byId };
+  var api = { WIDGETS: WIDGETS, CATEGORIES: CATEGORIES, GLOBAL_FIELDS: GLOBAL_FIELDS, byId: byId };
   E.catalog = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : global);

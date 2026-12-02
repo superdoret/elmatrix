@@ -195,7 +195,7 @@
     var max = 11, start = Math.max(0, Math.min(v.cursor - 5, v.rows.length - max));
     v.rows.slice(start, start + max).forEach(function (r) {
       var rd = document.createElement('div');
-      rd.className = 'row' + (r.focus ? ' focus' : '') + (r.kind === 'action' ? ' action' : '') + (r.kind === 'status' ? ' status' : '') + (r.kind === 'result' ? ' result' : '');
+      rd.className = 'row' + (r.focus ? ' focus' : '') + (r.kind === 'action' ? ' action' : '') + (r.kind === 'status' ? ' status' : '') + (r.kind === 'header' ? ' header' : '') + (r.kind === 'result' ? ' result' : '');
       var l = document.createElement('span'); l.textContent = r.label;
       rd.appendChild(l);
       if (r.value !== '') {

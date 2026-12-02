@@ -83,3 +83,4 @@ canvas#matrix { display: block; background: #050509; }
 .media-frame.rot90 { -webkit-transform: rotate(90deg); transform: rotate(90deg); }
 .media-frame.rot270 { -webkit-transform: rotate(270deg); transform: rotate(270deg); }
 .media-video { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: contain; background: #000; opacity: 0; -webkit-transition: opacity 0.5s ease; transition: opacity 0.5s ease; }
+.row.header { margin-top: 0.5rem; padding-top: 0.15rem; padding-bottom: 0.1rem; font-size: 0.75rem; letter-spacing: 0.08em; text-transform: uppercase; color: #ffd23c; border-bottom: 1px solid rgba(255, 210, 60, 0.35); border-radius: 0; }

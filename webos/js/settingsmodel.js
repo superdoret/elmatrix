@@ -106,13 +106,33 @@
     return String(v);
   };
 
+  /* Alphabetical by display name, ignoring case and accents (independent of the TV's locale data). */
+  function nameKey(s) {
+    s = String(s).toLowerCase();
+    return s.normalize ? s.normalize('NFD').replace(/[̀-ͯ]/g, '') : s;
+  }
+  function byName(a, b) {
+    var x = nameKey(a.name), y = nameKey(b.name);
+    return x < y ? -1 : x > y ? 1 : 0;
+  }
+
+  /* Next cursor position in a direction, wrapping around and skipping non-selectable category headers. */
+  function step(rows, cursor, dir) {
+    var n = rows.length, i = cursor;
+    do { i = (i + dir + n) % n; } while (rows[i].kind === 'header' && i !== cursor);
+    return i;
+  }
+
   SettingsModel.prototype.rows = function (screen) {
     var cat = catalog(), self = this, rows = [];
     if (screen.type === 'main') {
       rows.push({ kind: 'pin' });
       cat.GLOBAL_FIELDS.forEach(function (f) { rows.push({ kind: 'field', scope: 'global', field: f }); });
       rows.push({ kind: 'level' });
-      cat.WIDGETS.forEach(function (w) { rows.push({ kind: 'widget', widget: w }); });
+      cat.CATEGORIES.forEach(function (c) { // menu order only; the catalog (rotation) order is untouched
+        rows.push({ kind: 'header', label: c.name });
+        c.ids.map(cat.byId).sort(byName).forEach(function (w) { rows.push({ kind: 'widget', widget: w }); });
+      });
       rows.push({ kind: 'perf' });
       rows.push({ kind: 'action', action: 'reset', label: 'Restablecer valores' });
       rows.push({ kind: 'action', action: 'close', label: 'Cerrar' });
@@ -474,8 +494,8 @@
     var rows = this.rows(s), row = rows[s.cursor];
     if (s.confirmRestore && name !== 'ok') s.confirmRestore = false; // any other key cancels the "are you sure"
     switch (name) {
-      case 'up': s.cursor = (s.cursor + rows.length - 1) % rows.length; return { type: 'redraw' };
-      case 'down': s.cursor = (s.cursor + 1) % rows.length; return { type: 'redraw' };
+      case 'up': s.cursor = step(rows, s.cursor, -1); return { type: 'redraw' };
+      case 'down': s.cursor = step(rows, s.cursor, 1); return { type: 'redraw' };
       case 'back':
         if (s.type === 'folder' && s.path && s.state !== 'nourl') { this._folderUp(s); return { type: 'redraw' }; }
         if (this.stack.length > 1) { this._pop(); return { type: 'redraw' }; }
