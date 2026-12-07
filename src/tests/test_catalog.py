@@ -72,6 +72,7 @@ class CatalogTest(unittest.TestCase):
         self.assertEqual((f.key, f.type), ("events", "events"))
         self.assertIn("«Cada año»", f.help)
         self.assertNotIn("umplea", f.help)
+        self.assertIn("próximo mes", f.help)
 
     def test_places_fields_name_their_source(self):
         for w in catalog.WIDGETS:

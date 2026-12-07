@@ -71,15 +71,15 @@ test('worldclock: dayDiff with explicit calendar dates', () => {
 
 // ---- countdown -----------------------------------------------------------
 test('countdown: parse keeps invalid dates, order, past filtering', () => {
-  const ev = W.countdown.parseEvents(['Ano nuevo|2027-01-01', 'Mal|2027-13-01', 'Cumple|2026-11-12', 'Viejo|2026-11-01', '|2026-01-01']);
+  const ev = W.countdown.parseEvents(['Ano nuevo|2026-12-05', 'Mal|2027-13-01', 'Cumple|2026-11-12', 'Viejo|2026-11-01', '|2026-01-01']);
   assert.deepStrictEqual(ev.map(e => e.name), ['Ano nuevo', 'Mal', 'Cumple', 'Viejo']);
   assert.strictEqual(ev[1].date, null);
   const today = { y: 2026, m: 11, d: 10 };
   const b = W.countdown.buildCountdown(ev, today, false);
-  assert.deepStrictEqual(b.rows, [{ name: 'Cumple', days: 2, invalid: false }, { name: 'Ano nuevo', days: 52, invalid: false }, { name: 'Mal', days: null, invalid: true }]);
+  assert.deepStrictEqual(b.rows, [{ name: 'Cumple', days: 2, invalid: false }, { name: 'Ano nuevo', days: 25, invalid: false }, { name: 'Mal', days: null, invalid: true }]);
   assert.strictEqual(b.hiddenPast, 1);
   const withPast = W.countdown.buildCountdown(ev, today, true);
-  assert.deepStrictEqual(withPast.rows.map(r => r.days), [2, 52, -9, null]);
+  assert.deepStrictEqual(withPast.rows.map(r => r.days), [2, 25, -9, null]);
   assert.strictEqual(withPast.hiddenPast, 0);
   assert.strictEqual(W.countdown.daysLabel(0), '¡HOY!');
   assert.strictEqual(W.countdown.daysLabel(1), 'MAÑANA');
@@ -93,17 +93,46 @@ test('countdown: "|yearly" events count to the next occurrence (today included) 
   assert.strictEqual(ev[4].date, null);
   assert.strictEqual(ev[5].date, null, 'an unknown flag stays visible as invalid');
   const b = c.buildCountdown(ev, today, false);
-  assert.deepStrictEqual(b.rows.map(r => [r.name, r.days]), [['Hoy', 0], ['Manana', 1], ['Ayer', 364], ['Mal', null], ['Raro', null]]);
+  assert.deepStrictEqual(b.rows.map(r => [r.name, r.days]), [['Hoy', 0], ['Manana', 1], ['Mal', null], ['Raro', null]]);
   assert.strictEqual(b.hiddenPast, 1, 'only the one-time event is past');
+  assert.strictEqual(b.hiddenLater, 1, 'a yearly event whose next occurrence is far is later, not past');
 });
 
 test('countdown: a yearly Feb 29 event falls on Feb 28 in non-leap years', () => {
   const c = W.countdown, ev = c.parseEvents(['Leo|2000-02-29|yearly']);
-  const days = today => c.buildCountdown(ev, today, false).rows[0].days;
+  const days = today => E.util.orderEvents(ev, today)[0].days;
   assert.strictEqual(days({ y: 2027, m: 2, d: 28 }), 0);
   assert.strictEqual(days({ y: 2027, m: 3, d: 1 }), 365); // -> 29 Feb 2028
   assert.strictEqual(days({ y: 2028, m: 2, d: 28 }), 1);
   assert.strictEqual(days({ y: 2028, m: 2, d: 29 }), 0);
+});
+
+test('countdown screen: only events up to the same day next month (inclusive), past ones still follow show_past', () => {
+  const c = W.countdown, today = { y: 2026, m: 11, d: 10 };
+  const ev = c.parseEvents(['Hoy|2026-11-10', 'Limite|2026-12-10', 'Fuera|2026-12-11', 'Anual|2000-12-05|yearly',
+    'Anual lejos|2000-12-11|yearly', 'Vieja|2020-01-01', 'Mal|x']);
+  const b = c.buildCountdown(ev, today, false);
+  assert.deepStrictEqual(b.rows.map(r => r.name), ['Hoy', 'Anual', 'Limite', 'Mal']);
+  assert.deepStrictEqual([b.hiddenPast, b.hiddenLater], [1, 2]);
+  const p = c.buildCountdown(ev, today, true);
+  assert.deepStrictEqual(p.rows.map(r => r.name), ['Hoy', 'Anual', 'Limite', 'Vieja', 'Mal']);
+  assert.deepStrictEqual([p.hiddenPast, p.hiddenLater], [0, 2]);
+});
+
+test('countdown screen: the one-month window clamps to the end of shorter months and crosses the year', () => {
+  const c = W.countdown;
+  const names = (today, list) => c.buildCountdown(c.parseEvents(list), today, false).rows.map(r => r.name);
+  assert.deepStrictEqual(names({ y: 2027, m: 1, d: 31 }, ['a|2027-02-28', 'b|2027-03-01']), ['a']);
+  assert.deepStrictEqual(names({ y: 2028, m: 1, d: 31 }, ['a|2028-02-29', 'b|2028-03-01']), ['a']);
+  assert.deepStrictEqual(names({ y: 2026, m: 12, d: 15 }, ['a|2027-01-15', 'b|2027-01-16']), ['a']);
+});
+
+test('countdown screen: empty and hidden texts never call a later event past', () => {
+  const c = W.countdown, t = (hiddenPast, hiddenLater) => c.emptyText({ hiddenPast, hiddenLater });
+  assert.deepStrictEqual(t(0, 0), { title: 'Sin eventos', note: '' });
+  assert.deepStrictEqual(t(1, 0), { title: 'Sin eventos próximos', note: '1 evento pasado oculto' });
+  assert.deepStrictEqual(t(0, 2), { title: 'Sin eventos este mes', note: '2 eventos más adelante' });
+  assert.deepStrictEqual(t(3, 1), { title: 'Sin eventos este mes', note: '1 más adelante · 3 pasados ocultos' });
 });
 
 // ---- rates ------------------------------------------------------------------

@@ -367,7 +367,8 @@ test('event editor: the list follows the countdown order and edit/delete/add hit
   openField(m, 'Cuenta regresiva', 'Eventos');
   assert.deepStrictEqual(eventNames(m), ['Today', 'Tie A', 'Tie B', 'Xmas', 'Far', 'Recent', 'Old', 'Bad']);
   const c = E.widgets.countdown, shown = c.buildCountdown(c.parseEvents(stored), { y: 2026, m: 6, d: 15 }, true).rows.map(r => r.name);
-  assert.deepStrictEqual(eventNames(m), shown, 'same order as the screen');
+  assert.deepStrictEqual(shown, eventNames(m).filter(n => shown.includes(n)), 'same order as the screen');
+  assert.ok(!shown.includes('Far') && eventNames(m).includes('Far'), 'the editor lists events the screen leaves for later');
   assert.deepStrictEqual(settings.widgets.countdown.config.events, stored, 'showing the list rewrites nothing');
 
   gotoRow(m, 'Recent  ·  01/06/2026'); press(m, 'yellow');

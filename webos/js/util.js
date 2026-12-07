@@ -49,6 +49,12 @@
     return daysBetween(today, next) < 0 ? inYear(today.y + 1) : next;
   }
 
+  // Same day of the following month, clamped to its last day (31 Jan -> 28/29 Feb).
+  function oneMonthAfter(date) {
+    var y = date.m === 12 ? date.y + 1 : date.y, m = date.m === 12 ? 1 : date.m + 1;
+    return { y: y, m: m, d: Math.min(date.d, new Date(Date.UTC(y, m, 0)).getUTCDate()) };
+  }
+
   /* Countdown order of parsed events, shared by the screen and the editor -> [{i, days}] (i = index in `events`): upcoming
    * first by days left (today included, yearly events by their next occurrence), then past ones most recent first, then
    * entries without a name or a usable date (days null). Ties keep list order. */
@@ -130,7 +136,7 @@
   }
 
   var api = {
-    DAYS: DAYS, DAYS_SHORT: DAYS_SHORT, MONTHS: MONTHS, pad2: pad2, formatDateEs: formatDateEs, parseYMD: parseYMD, parseEvent: parseEvent, nextYearly: nextYearly, orderEvents: orderEvents,
+    DAYS: DAYS, DAYS_SHORT: DAYS_SHORT, MONTHS: MONTHS, pad2: pad2, formatDateEs: formatDateEs, parseYMD: parseYMD, parseEvent: parseEvent, nextYearly: nextYearly, orderEvents: orderEvents, oneMonthAfter: oneMonthAfter,
     ymdOfDate: ymdOfDate, daysBetween: daysBetween, weekdayOfYMD: weekdayOfYMD, parsePairs: parsePairs,
     formatNumberEs: formatNumberEs, zoneValid: zoneValid, zoneParts: zoneParts, intlParts: intlParts, setIntlReliable: setIntlReliable
   };

@@ -14,12 +14,25 @@
     return (list || []).map(util().parseEvent).filter(function (e) { return e.name; });
   }
 
-  /* -> {rows:[{name, days, invalid}], hiddenPast}, in the order of util.orderEvents. Every event is listed; only past ones
-   * are hidden, and only when showPast is off. */
+  /* -> {rows:[{name, days, invalid}], hiddenPast, hiddenLater}, in the order of util.orderEvents. The screen shows upcoming
+   * events up to one month ahead (inclusive); later ones are hidden, past ones follow showPast and invalid ones are listed. */
   function buildCountdown(events, today, showPast) {
-    var all = util().orderEvents(events, today).map(function (r) { return { name: events[r.i].name, days: r.days, invalid: r.days === null }; });
-    var rows = all.filter(function (r) { return showPast || r.invalid || r.days >= 0; });
-    return { rows: rows, hiddenPast: all.length - rows.length };
+    var U = util(), limit = U.daysBetween(today, U.oneMonthAfter(today)), hiddenPast = 0, hiddenLater = 0, rows = [];
+    U.orderEvents(events, today).forEach(function (r) {
+      if (r.days !== null && r.days > limit) hiddenLater++;
+      else if (r.days !== null && r.days < 0 && !showPast) hiddenPast++;
+      else rows.push({ name: events[r.i].name, days: r.days, invalid: r.days === null });
+    });
+    return { rows: rows, hiddenPast: hiddenPast, hiddenLater: hiddenLater };
+  }
+
+  /* Texts of the screen with nothing to list -> {title, note}. */
+  function emptyText(b) {
+    var past = b.hiddenPast, later = b.hiddenLater;
+    var pastWord = past === 1 ? ' pasado oculto' : ' pasados ocultos';
+    if (later) return { title: 'Sin eventos este mes', note: past ? later + ' más adelante · ' + past + pastWord : later + (later === 1 ? ' evento' : ' eventos') + ' más adelante' };
+    if (past) return { title: 'Sin eventos próximos', note: past + (past === 1 ? ' evento' : ' eventos') + pastWord };
+    return { title: 'Sin eventos', note: '' };
   }
 
   /* Rows -> pages: up to 4 events share one screen; more are listed 5 per page. */
@@ -46,6 +59,7 @@
     PAGE_SECS: PAGE_SECS, PER_PAGE: PER_PAGE,
     parseEvents: parseEvents,
     buildCountdown: buildCountdown,
+    emptyText: emptyText,
     paginate: paginate, totalSeconds: totalSeconds, pageAt: pageAt,
     daysLabel: daysLabel,
     run: async function (ctx) {
@@ -57,13 +71,15 @@
         ctx.fb.clear(0);
         ctx.drawText('5x8', 'CUENTA REGRESIVA', 4, 2, 0x707088, 1);
         if (!n) {
-          ctx.drawFit(b.hiddenPast ? 'Sin eventos próximos' : 'Sin eventos', { fonts: ['9x18B', '7x14B'], x: 4, y: 0, w: w - 8, h: h, align: 'center', valign: 'middle', color: 0xffb020, maxScale: 3 });
-          if (b.hiddenPast) ctx.drawText('5x8', b.hiddenPast + (b.hiddenPast === 1 ? ' evento pasado oculto' : ' eventos pasados ocultos'), 4, h - 12, 0x808098, 1);
+          var empty = emptyText(b);
+          ctx.drawFit(empty.title, { fonts: ['9x18B', '7x14B'], x: 4, y: 0, w: w - 8, h: h, align: 'center', valign: 'middle', color: 0xffb020, maxScale: 3 });
+          if (empty.note) ctx.drawText('5x8', empty.note, 4, h - 12, 0x808098, 1);
           return;
         }
         var idx = pageAt(t, n);
         if (n > 1) ctx.drawText('5x8', (idx + 1) + '/' + n, w - 4 - 5 * String((idx + 1) + '/' + n).length, 2, 0xffd23c, 1); // page indicator
-        if (b.hiddenPast) ctx.drawText('5x8', '+' + b.hiddenPast + ' ocultos', 108, 2, 0x606078, 1);
+        var hidden = b.hiddenPast + b.hiddenLater;
+        if (hidden) ctx.drawText('5x8', '+' + hidden + ' ocultos', 108, 2, 0x606078, 1);
         widget.drawPage(ctx, pages[idx], n > 1 || b.rows.length > BIG_MAX);
       });
     },

@@ -272,10 +272,10 @@ class CountdownTests(unittest.TestCase):
         self.assertEqual(countdown.days_left(date(2028, 3, 1), date(2028, 2, 28)), 2)  # leap year
 
     def test_build_rows_and_show_past(self):
-        events = [("past", date(2026, 1, 1), False), ("far", date(2027, 1, 1), False),
+        events = [("past", date(2026, 1, 1), False), ("far", date(2026, 12, 10), False),
                   ("today", self.TODAY, False), ("soon", date(2026, 11, 12), False)]
         self.assertEqual(countdown.build_rows(events, self.TODAY),
-                         [("today", 0), ("soon", 2), ("far", 52)])
+                         [("today", 0), ("soon", 2), ("far", 30)])
         with_past = countdown.build_rows(events, self.TODAY, show_past=True)
         self.assertEqual(with_past[-1][0], "past")
 
@@ -288,21 +288,42 @@ class CountdownTests(unittest.TestCase):
         events = countdown.parse_events(["Hoy|1990-11-10|yearly", "Ayer|1985-11-09|yearly",
                                          "Manana|2000-11-11|yearly", "Vieja|2026-11-09"])
         self.assertEqual(countdown.build_rows(events, self.TODAY),
-                         [("Hoy", 0), ("Manana", 1), ("Ayer", 364)])
+                         [("Hoy", 0), ("Manana", 1)])
 
     def test_yearly_feb_29_event_falls_on_feb_28_in_non_leap_years(self):
         events = [("Leo", date(2000, 2, 29), True)]
         for today, days in ((date(2027, 2, 28), 0), (date(2027, 3, 1), 365),
                             (date(2028, 2, 28), 1), (date(2028, 2, 29), 0)):
             with self.subTest(today=today):
-                self.assertEqual(countdown.build_rows(events, today), [("Leo", days)])
+                self.assertEqual((countdown.next_yearly(date(2000, 2, 29), today) - today).days, days)
 
     def test_screen_order_upcoming_then_recent_past_with_ties_in_list_order(self):
-        events = countdown.parse_events(["Old|2026-01-01", "Far|2027-03-04", "Recent A|2026-11-01",
+        events = countdown.parse_events(["Old|2026-01-01", "Far|2026-12-09", "Recent A|2026-11-01",
                                          "Tie A|2026-12-01", "Recent B|2026-11-01",
                                          "Tie B|1990-12-01|yearly"])
         self.assertEqual([n for n, _ in countdown.build_rows(events, self.TODAY, show_past=True)],
                          ["Tie A", "Tie B", "Far", "Recent A", "Recent B", "Old"])
+
+    def test_screen_shows_up_to_the_same_day_next_month(self):
+        events = countdown.parse_events(["Hoy|2026-11-10", "Limite|2026-12-10", "Fuera|2026-12-11",
+                                         "Anual|2000-12-05|yearly", "Lejos|2000-12-11|yearly",
+                                         "Vieja|2020-01-01"])
+        self.assertEqual([r[0] for r in countdown.build_rows(events, self.TODAY)], ["Hoy", "Anual", "Limite"])
+        self.assertEqual([r[0] for r in countdown.build_rows(events, self.TODAY, show_past=True)],
+                         ["Hoy", "Anual", "Limite", "Vieja"])
+
+    def test_window_clamps_to_the_end_of_shorter_months(self):
+        for today, last in ((date(2027, 1, 31), date(2027, 2, 28)), (date(2028, 1, 31), date(2028, 2, 29)),
+                            (date(2026, 12, 15), date(2027, 1, 15)), (date(2026, 11, 10), date(2026, 12, 10))):
+            with self.subTest(today=today):
+                self.assertEqual(countdown.window_end(today), last)
+
+    def test_empty_message_names_later_events_as_this_month(self):
+        later = countdown.parse_events(["Lejos|2027-06-01"])
+        self.assertEqual(countdown.empty_lines(later, self.TODAY), ["Sin eventos", "este mes"])
+        self.assertEqual(countdown.empty_lines(countdown.parse_events(["V|2020-01-01"]), self.TODAY),
+                         ["Sin eventos"])
+        self.assertEqual(countdown.empty_lines([], self.TODAY), ["Sin eventos"])
 
     def test_every_event_gets_a_page_in_one_visit(self):
         # 5 events in an 8 s visit used to show only the first 2-3 of them

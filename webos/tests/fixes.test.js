@@ -34,7 +34,7 @@ const sig = fb => fb.data.reduce((a, v, i) => (a + v * (i % 97 + 1)) | 0, 0);
 const lit = fb => fb.data.filter(v => v !== 0).length;
 
 // ---- countdown -----------------------------------------------------------------------------------------------
-const evs = n => Array.from({ length: n }, (_, i) => 'Evento ' + (i + 1) + '|2026-12-' + String((i % 28) + 1).padStart(2, '0'));
+const evs = n => Array.from({ length: n }, (_, i) => 'Evento ' + (i + 1) + '|' + new Date(Date.UTC(2026, 10, 14 + (i % 28))).toISOString().slice(0, 10));
 const today = { y: 2026, m: 11, d: 13 };
 
 [1, 3, 7, 20].forEach(n => {

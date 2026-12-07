@@ -104,7 +104,7 @@ Los ajustes comparten tres piezas, todas manejables solo con el mando:
 | Frases positivas | **Lista de frases** (hasta 300, 160 caracteres cada una). Valores originales: las 56 de siempre. Si la lista queda vacía se usan las originales |
 | Palabra | **Lista de palabras** (hasta 600). Valores originales: las 252 de siempre. Si queda vacía se usan las originales |
 | Reloj mundial | **Ciudades**: se elige de una lista incorporada de 266 ciudades en español, agrupadas por región y en orden alfabético (con filtro por región y por texto). Hasta 6. Por defecto Barcelona, Rosario y Tokio |
-| Cuenta regresiva | **Eventos**: nombre (teclado) + fecha (selector); con **Cada año** el evento se repite cada año (el 29 de febrero cae el 28 en años no bisiestos). Se muestran **todos**, ordenados por fecha |
+| Cuenta regresiva | **Eventos**: nombre (teclado) + fecha (selector); con **Cada año** el evento se repite cada año (el 29 de febrero cae el 28 en años no bisiestos). La lista muestra **todos**; en pantalla solo salen los de hoy hasta el mismo día del mes siguiente |
 | Pronóstico | **Ciudad**: búsqueda mundial con Open-Meteo (nombre, región y país; guarda coordenadas y zona horaria) |
 | Deportes | **Equipo**: filtro de deporte (en español) + búsqueda por nombre |
 
@@ -140,7 +140,7 @@ El texto se actualiza una vez por segundo y solo si cambió, así que el propio 
 
 ### Cuenta regresiva: muchos eventos
 
-Hasta 4 eventos caben en la misma pantalla; con más se muestran **de 5 en 5**, con un indicador `1/3` arriba a la derecha, cambiando de página cada 6 segundos. El widget dura como mínimo lo necesario para enseñar todas las páginas (aunque la **Duración** configurada sea menor). Los eventos pasados solo se ocultan si **Mostrar eventos pasados** está en No (se indica `+N ocultos`); un evento con fecha inválida se muestra al final como «FECHA INVÁLIDA» en vez de desaparecer; los de la misma fecha mantienen el orden de la lista.
+Hasta 4 eventos caben en la misma pantalla; con más se muestran **de 5 en 5**, con un indicador `1/3` arriba a la derecha, cambiando de página cada 6 segundos. El widget dura como mínimo lo necesario para enseñar todas las páginas (aunque la **Duración** configurada sea menor). En pantalla solo salen los eventos de hoy hasta el mismo día del mes siguiente, incluido (31 de enero llega al 28 o 29 de febrero); los que se repiten cada año cuentan por su próxima fecha. Los eventos pasados solo se ocultan si **Mostrar eventos pasados** está en No. Arriba se indica `+N ocultos` (pasados ocultos más los de más adelante), y si no queda ninguno se lee «Sin eventos este mes»; un evento con fecha inválida se muestra al final como «FECHA INVÁLIDA» en vez de desaparecer; los de la misma fecha mantienen el orden de la lista.
 
 ### Deportes
 

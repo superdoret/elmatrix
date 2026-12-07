@@ -22,6 +22,19 @@ def next_yearly(when, today):
     return this_year if this_year >= today else in_year(today.year + 1)
 
 
+def window_end(today):
+    """Last day the screen shows: the same day next month, clamped (31 Jan -> 28/29 Feb)."""
+    year, month = (today.year + 1, 1) if today.month == 12 else (today.year, today.month + 1)
+    return date(year, month, min(today.day, calendar.monthrange(year, month)[1]))
+
+
+def empty_lines(events, today):
+    """Message when there is nothing to list; later events are not called past."""
+    end = window_end(today)
+    later = any((next_yearly(e[1], today) if e[2] else e[1]) > end for e in events)
+    return ["Sin eventos", "este mes"] if later else ["Sin eventos"]
+
+
 def days_left(target, today):
     return (target - today).days
 
@@ -29,11 +42,14 @@ def days_left(target, today):
 def build_rows(events, today, show_past=False):
     """-> [(name, days)] upcoming first (soonest first), then past ones if wanted.
 
+    Upcoming events are listed up to window_end(today), inclusive.
+
     Yearly events count to their next occurrence, so they are never past.
     """
     rows = [(name, days_left(next_yearly(when, today) if yearly else when, today))
             for name, when, yearly in events]
-    upcoming = sorted((r for r in rows if r[1] >= 0), key=lambda r: r[1])
+    limit = days_left(window_end(today), today)
+    upcoming = sorted((r for r in rows if 0 <= r[1] <= limit), key=lambda r: r[1])
     past = sorted((r for r in rows if r[1] < 0), key=lambda r: -r[1])
     return upcoming + (past if show_past else [])
 
@@ -61,9 +77,10 @@ class Countdown(Widget):
 
     def render(self):
         cfg = self.cfg()
-        rows = build_rows(parse_events(cfg["events"]), date.today(), cfg["show_past"])
+        events, today = parse_events(cfg["events"]), date.today()
+        rows = build_rows(events, today, cfg["show_past"])
         if not rows:
-            self.show_message(["Sin eventos"], color=YELLOW, seconds=3)
+            self.show_message(empty_lines(events, today), color=YELLOW, seconds=3)
             return
         page_seconds, total = visit_plan(len(rows), self.duration())
         small = self.load_font("5x8.bdf")

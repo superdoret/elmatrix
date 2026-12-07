@@ -109,7 +109,7 @@ Invoke-RestMethod -Method Post -Uri http://localhost:8080/api/notify -Credential
 | Sistema | CPU, temperatura, RAM, disco y ping | qué mostrar, host de ping, duración | No (el ping es opcional) |
 | Deportes | Último resultado y próximo partido (TheSportsDB) | equipo, clave de API, duración | Sí |
 | Reloj mundial | Hora en varias ciudades | ciudades (buscador sin internet), 24 h, duración | No |
-| Cuenta regresiva | Días hasta tus fechas | eventos (nombre, fecha y «Cada año» para que se repita cada año; se guardan como `Nombre\|AAAA-MM-DD[\|yearly]`), mostrar pasados, duración | No |
+| Cuenta regresiva | Días hasta tus fechas del próximo mes (el editor muestra todas) | eventos (nombre, fecha y «Cada año» para que se repita cada año; se guardan como `Nombre\|AAAA-MM-DD[\|yearly]`), mostrar pasados, duración | No |
 | Pronóstico de varios días | Máximas y mínimas de los próximos 2 o 3 días (Open-Meteo), una ciudad por página | ciudades (buscador), días, duración | Sí |
 | Notificaciones | Mensajes enviados por API/panel; no entra en la rotación | color, segundos y cola máxima por defecto | No |
 | Pixel art | Escena día/noche o Snake solo | estilo, mostrar hora, duración | No |
