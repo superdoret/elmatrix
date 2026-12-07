@@ -38,5 +38,8 @@ Strategy: ask-on-risk. Forecast: ~300 authored lines.
 - Decision: saving the countdown settings rejects unreadable event lines; stored ones load unchanged and the
   editor shows them to be fixed or removed.
 
+## Review
+Assessed medium (481 lines, slice budget reached). Declined by the user for this candidate.
+
 ## Next step
 Both tasks done. Push, PR and version bump are the user's call.
