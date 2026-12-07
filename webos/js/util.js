@@ -32,7 +32,7 @@
 
   function weekdayOfYMD(ymd) { return new Date(Date.UTC(ymd.y, ymd.m - 1, ymd.d)).getUTCDay(); }
 
-  /* 'Name|YYYY-MM-DD' (once) or 'Name|YYYY-MM-DD|yearly' (birthday) -> {name, date:{y,m,d}|null, yearly}.
+  /* 'Name|YYYY-MM-DD' (once) or 'Name|YYYY-MM-DD|yearly' (every year) -> {name, date:{y,m,d}|null, yearly}.
    * Anything else after the name leaves the date null, so the entry is shown as invalid. */
   function parseEvent(line) {
     var parts = String(line).split('|');
@@ -42,7 +42,7 @@
     return { name: name, date: parts.length ? parseYMD(parts.join('|')) : null, yearly: yearly };
   }
 
-  // Next anniversary of `date` on or after `today`. Feb 29 falls on Feb 28 in non-leap years.
+  // Next yearly occurrence of `date` on or after `today`. Feb 29 falls on Feb 28 in non-leap years.
   function nextYearly(today, date) {
     var inYear = function (y) { return { y: y, m: date.m, d: Math.min(date.d, new Date(Date.UTC(y, date.m, 0)).getUTCDate()) }; };
     var next = inYear(today.y);

@@ -14,7 +14,7 @@ def parse_events(lines):
 
 
 def next_yearly(when, today):
-    """Next anniversary on or after today; Feb 29 falls on Feb 28 in non-leap years."""
+    """Next yearly occurrence on or after today; Feb 29 falls on Feb 28 in non-leap years."""
     def in_year(year):
         return date(year, when.month, min(when.day, calendar.monthrange(year, when.month)[1]))
 

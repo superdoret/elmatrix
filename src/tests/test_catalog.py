@@ -70,7 +70,8 @@ class CatalogTest(unittest.TestCase):
     def test_countdown_events_have_their_own_editor(self):
         f = catalog.get("countdown").settings[0]
         self.assertEqual((f.key, f.type), ("events", "events"))
-        self.assertIn("Cumpleaños", f.help)
+        self.assertIn("«Cada año»", f.help)
+        self.assertNotIn("umplea", f.help)
 
     def test_places_fields_name_their_source(self):
         for w in catalog.WIDGETS:

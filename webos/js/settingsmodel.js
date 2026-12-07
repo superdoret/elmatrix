@@ -100,7 +100,7 @@
     }
     if (field.itemEditor === 'event') {
       var ev = (E.util || require('./util.js')).parseEvent(v), d = ev.date;
-      return ev.name + '  ·  ' + (d ? pad2(d.d) + '/' + pad2(d.m) + '/' + d.y : 'fecha inválida') + (ev.yearly ? '  ·  cumpleaños' : '');
+      return ev.name + '  ·  ' + (d ? pad2(d.d) + '/' + pad2(d.m) + '/' + d.y : 'fecha inválida') + (ev.yearly ? '  ·  cada año' : '');
     }
     return String(v);
   };
@@ -274,7 +274,7 @@
     return {
       mode: 'date', title: s.title, col: s.col,
       cols: [{ label: 'Día', value: pad2(s.d) }, { label: 'Mes', value: MONTHS_ES[s.m - 1] }, { label: 'Año', value: String(s.y) },
-        { label: 'Repetir', value: s.yearly ? 'Cumpleaños (cada año)' : 'Una sola vez', wide: true }],
+        { label: 'Repetir', value: s.yearly ? 'Cada año' : 'Una sola vez', wide: true }],
       summary: dow + ' ' + s.d + ' de ' + MONTHS_ES[s.m - 1] + ' de ' + s.y + (s.yearly ? '  ·  se repite cada año' : ''),
       hint: 'Izquierda/Derecha: día, mes, año o repetir  ·  Arriba/Abajo: cambiar  ·  OK: aceptar  ·  Atrás: cancelar'
     };

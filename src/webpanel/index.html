@@ -1470,7 +1470,7 @@ footer.foot{border-top:1px solid var(--line);color:var(--muted);font-size:var(--
       };
       ctl.focus = function () { (rowEls[0] ? rowEls[0].input : addBtn).focus(); };
     } else if (type === "events") {
-      // Dated entries, stored as "Name|YYYY-MM-DD" plus "|yearly" for birthdays.
+      // Dated entries, stored as "Name|YYYY-MM-DD" plus "|yearly" when it repeats every year.
       // An untouched row returns its stored text, so lines we cannot read are never dropped or rewritten.
       var evBox = el("div", { "class": "listed", id: id, role: "list", "aria-labelledby": id + "-l", "aria-describedby": describedBy });
       var evAdd = el("button", { type: "button", "class": "btn" }, [icon("plus"), el("span", { text: "Añadir evento" })]);
@@ -1525,7 +1525,7 @@ footer.foot{border-top:1px solid var(--line);color:var(--muted);font-size:var(--
         var bad = line && !(data.name && data.date)
           ? el("p", { "class": "err" }, [icon("alert"), el("span", { text: "No se puede leer «" + line + "». Corrige el nombre y la fecha o quítalo." })]) : null;
         var row = el("div", { "class": "erow", role: "listitem" }, [name,
-          el("div", { "class": "ewhen" }, [date, el("label", { "class": "echeck" }, [yearly, el("span", { text: "Cumpleaños" })])]), rm, bad]);
+          el("div", { "class": "ewhen" }, [date, el("label", { "class": "echeck" }, [yearly, el("span", { text: "Cada año" })])]), rm, bad]);
         var rec = { row: row, name: name, date: date, yearly: yearly, rm: rm, raw: line || null };
         var idx = function () { return evRows.indexOf(rec); };
         var edited = function () {

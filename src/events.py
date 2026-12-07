@@ -1,4 +1,4 @@
-"""Countdown event lines: "Name|YYYY-MM-DD" (once) or "Name|YYYY-MM-DD|yearly" (birthday).
+"""Countdown event lines: "Name|YYYY-MM-DD" (once) or "Name|YYYY-MM-DD|yearly" (every year).
 
 Pure helpers shared by the countdown widget and the settings validation.
 """

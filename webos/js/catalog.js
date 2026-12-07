@@ -74,7 +74,7 @@
     { id: 'countdown', name: 'Cuenta regresiva', description: 'Días que faltan para tus fechas importantes.', category: 'Reloj', network: false, def_enabled: true,
       fields: [
         { key: 'events', label: 'Eventos', type: 'list', def: ['Año nuevo|2027-01-01'], itemEditor: 'event', max: 60,
-          help: 'OK en un evento para editar su nombre y fecha o marcarlo como cumpleaños.' },
+          help: 'OK en un evento para editar su nombre y fecha o hacer que se repita cada año.' },
         { key: 'show_past', label: 'Mostrar eventos pasados', type: 'bool', def: false },
         duration(8)
       ] },

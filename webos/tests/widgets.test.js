@@ -97,7 +97,7 @@ test('countdown: "|yearly" events count to the next occurrence (today included) 
   assert.strictEqual(b.hiddenPast, 1, 'only the one-time event is past');
 });
 
-test('countdown: a Feb 29 birthday falls on Feb 28 in non-leap years', () => {
+test('countdown: a yearly Feb 29 event falls on Feb 28 in non-leap years', () => {
   const c = W.countdown, ev = c.parseEvents(['Leo|2000-02-29|yearly']);
   const days = today => c.buildCountdown(ev, today, false).rows[0].days;
   assert.strictEqual(days({ y: 2027, m: 2, d: 28 }), 0);

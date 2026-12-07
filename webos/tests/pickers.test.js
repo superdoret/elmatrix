@@ -331,26 +331,26 @@ test('event editor: editing keeps the stored date, invalid stored dates start at
   assert.strictEqual(settings.widgets.countdown.config.events.length, 1);
 });
 
-test('event editor: the fourth column marks a birthday; editing keeps the stored date and flag and can turn it off', () => {
+test('event editor: the fourth column makes an event yearly; editing keeps the stored date and flag and can turn it off', () => {
   const { m, settings } = setup({}, new Date(2026, 5, 15));
   openField(m, 'Cuenta regresiva', 'Eventos');
-  assert.match(m.view().hint, /OK en un evento.*cumpleaños/);
+  assert.match(m.view().hint, /OK en un evento.*se repita cada año/);
   gotoRow(m, '+ Añadir'); press(m, 'ok'); type(m, 'Ana'); finish(m);
   press(m, 'left', 'up'); // left from the day column wraps to the repeat column
   let v = m.view();
   assert.strictEqual(v.col, 3);
-  assert.deepStrictEqual(v.cols[3], { label: 'Repetir', value: 'Cumpleaños (cada año)', wide: true });
+  assert.deepStrictEqual(v.cols[3], { label: 'Repetir', value: 'Cada año', wide: true });
   assert.match(v.summary, /se repite cada año/);
   assert.match(v.hint, /repetir/);
   press(m, 'down');
   assert.strictEqual(m.view().cols[3].value, 'Una sola vez');
   press(m, 'up', 'ok');
   assert.strictEqual(settings.widgets.countdown.config.events[1], 'Ana|2026-06-15|yearly');
-  assert.strictEqual(focused(m).label, 'Ana  ·  15/06/2026  ·  cumpleaños'); // today: listed first
+  assert.strictEqual(focused(m).label, 'Ana  ·  15/06/2026  ·  cada año'); // today: listed first
 
   settings.widgets.countdown.config.events[1] = 'Ana|1984-03-07|yearly';
-  gotoRow(m, 'Ana  ·  07/03/1984  ·  cumpleaños'); press(m, 'ok'); finish(m);
-  assert.deepStrictEqual(m.view().cols.map(c => c.value), ['07', 'marzo', '1984', 'Cumpleaños (cada año)']);
+  gotoRow(m, 'Ana  ·  07/03/1984  ·  cada año'); press(m, 'ok'); finish(m);
+  assert.deepStrictEqual(m.view().cols.map(c => c.value), ['07', 'marzo', '1984', 'Cada año']);
   press(m, 'ok');
   assert.strictEqual(settings.widgets.countdown.config.events[1], 'Ana|1984-03-07|yearly');
   press(m, 'ok'); finish(m); press(m, 'left', 'down', 'ok');

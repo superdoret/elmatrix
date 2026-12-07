@@ -290,7 +290,7 @@ class CountdownTests(unittest.TestCase):
         self.assertEqual(countdown.build_rows(events, self.TODAY),
                          [("Hoy", 0), ("Manana", 1), ("Ayer", 364)])
 
-    def test_feb_29_birthday_falls_on_feb_28_in_non_leap_years(self):
+    def test_yearly_feb_29_event_falls_on_feb_28_in_non_leap_years(self):
         events = [("Leo", date(2000, 2, 29), True)]
         for today, days in ((date(2027, 2, 28), 0), (date(2027, 3, 1), 365),
                             (date(2028, 2, 28), 1), (date(2028, 2, 29), 0)):

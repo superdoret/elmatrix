@@ -266,7 +266,10 @@ class EventsEditorTest(ServerBase):
 
     def test_index_page_has_the_events_editor(self):
         _, page = self.call("GET", "/")
-        self.assertIn('type === "events"', page.decode("utf-8"))
+        text = page.decode("utf-8")
+        self.assertIn('type === "events"', text)
+        self.assertIn('text: "Cada año"', text)
+        self.assertNotRegex(text, "(?i)cumplea|birthday")
 
 
 class PlacesApiTest(ServerBase):
