@@ -263,7 +263,7 @@ class CountdownTests(unittest.TestCase):
 
     def test_parse_events_skips_invalid(self):
         lines = ["Navidad|2026-12-25", "bad", "x|2026-13-40", "|2026-01-01", "Ano|2027-01-01"]
-        self.assertEqual([n for n, _ in countdown.parse_events(lines)], ["Navidad", "Ano"])
+        self.assertEqual([e[0] for e in countdown.parse_events(lines)], ["Navidad", "Ano"])
 
     def test_days_left(self):
         self.assertEqual(countdown.days_left(date(2026, 11, 10), self.TODAY), 0)
@@ -272,12 +272,30 @@ class CountdownTests(unittest.TestCase):
         self.assertEqual(countdown.days_left(date(2028, 3, 1), date(2028, 2, 28)), 2)  # leap year
 
     def test_build_rows_and_show_past(self):
-        events = [("past", date(2026, 1, 1)), ("far", date(2027, 1, 1)),
-                  ("today", self.TODAY), ("soon", date(2026, 11, 12))]
+        events = [("past", date(2026, 1, 1), False), ("far", date(2027, 1, 1), False),
+                  ("today", self.TODAY, False), ("soon", date(2026, 11, 12), False)]
         self.assertEqual(countdown.build_rows(events, self.TODAY),
                          [("today", 0), ("soon", 2), ("far", 52)])
         with_past = countdown.build_rows(events, self.TODAY, show_past=True)
         self.assertEqual(with_past[-1][0], "past")
+
+    def test_parse_events_reads_the_yearly_flag(self):
+        lines = ["Ana|1990-03-07|yearly", "Boda|2027-06-05", "x|2027-01-01|monthly", "y|2027-02-31|yearly"]
+        self.assertEqual(countdown.parse_events(lines),
+                         [("Ana", date(1990, 3, 7), True), ("Boda", date(2027, 6, 5), False)])
+
+    def test_yearly_events_count_to_the_next_occurrence_and_are_never_past(self):
+        events = countdown.parse_events(["Hoy|1990-11-10|yearly", "Ayer|1985-11-09|yearly",
+                                         "Manana|2000-11-11|yearly", "Vieja|2026-11-09"])
+        self.assertEqual(countdown.build_rows(events, self.TODAY),
+                         [("Hoy", 0), ("Manana", 1), ("Ayer", 364)])
+
+    def test_feb_29_birthday_falls_on_feb_28_in_non_leap_years(self):
+        events = [("Leo", date(2000, 2, 29), True)]
+        for today, days in ((date(2027, 2, 28), 0), (date(2027, 3, 1), 365),
+                            (date(2028, 2, 28), 1), (date(2028, 2, 29), 0)):
+            with self.subTest(today=today):
+                self.assertEqual(countdown.build_rows(events, today), [("Leo", days)])
 
     def test_every_event_gets_a_page_in_one_visit(self):
         # 5 events in an 8 s visit used to show only the first 2-3 of them

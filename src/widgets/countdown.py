@@ -1,25 +1,25 @@
-"""Days left until important dates (`Name|YYYY-MM-DD` per line)."""
-from datetime import date, datetime
+"""Days left until important dates (see events.py for the line format)."""
+import calendar
+from datetime import date
 
+from events import parse_event
 from widget_base import Widget, run_widget, ascii_fold, page_plan, WHITE, YELLOW, GREEN, RED, CYAN
 
 MIN_PAGE = 3.0
 
 
 def parse_events(lines):
-    """['Name|YYYY-MM-DD', ...] -> [(name, date)]; invalid lines are skipped."""
-    out = []
-    for line in lines:
-        if "|" not in str(line):
-            continue
-        name, text = (p.strip() for p in str(line).split("|", 1))
-        try:
-            when = datetime.strptime(text, "%Y-%m-%d").date()
-        except ValueError:
-            continue
-        if name:
-            out.append((name, when))
-    return out
+    """Event lines -> [(name, date, yearly)]; invalid lines are skipped."""
+    return [event for event in map(parse_event, lines) if event is not None]
+
+
+def next_yearly(when, today):
+    """Next anniversary on or after today; Feb 29 falls on Feb 28 in non-leap years."""
+    def in_year(year):
+        return date(year, when.month, min(when.day, calendar.monthrange(year, when.month)[1]))
+
+    this_year = in_year(today.year)
+    return this_year if this_year >= today else in_year(today.year + 1)
 
 
 def days_left(target, today):
@@ -27,8 +27,12 @@ def days_left(target, today):
 
 
 def build_rows(events, today, show_past=False):
-    """-> [(name, days)] upcoming first (soonest first), then past ones if wanted."""
-    rows = [(name, days_left(when, today)) for name, when in events]
+    """-> [(name, days)] upcoming first (soonest first), then past ones if wanted.
+
+    Yearly events count to their next occurrence, so they are never past.
+    """
+    rows = [(name, days_left(next_yearly(when, today) if yearly else when, today))
+            for name, when, yearly in events]
     upcoming = sorted((r for r in rows if r[1] >= 0), key=lambda r: r[1])
     past = sorted((r for r in rows if r[1] < 0), key=lambda r: -r[1])
     return upcoming + (past if show_past else [])

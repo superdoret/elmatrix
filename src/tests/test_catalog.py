@@ -67,6 +67,11 @@ class CatalogTest(unittest.TestCase):
         self.assertEqual(defaults["scene_seconds"], 12)
         self.assertEqual(defaults["duration"], 48)
 
+    def test_countdown_events_have_their_own_editor(self):
+        f = catalog.get("countdown").settings[0]
+        self.assertEqual((f.key, f.type), ("events", "events"))
+        self.assertIn("Cumpleaños", f.help)
+
     def test_places_fields_name_their_source(self):
         for w in catalog.WIDGETS:
             for f in w.settings:

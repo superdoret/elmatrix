@@ -340,6 +340,15 @@ input[type=range]:focus-visible{outline:3px solid var(--focus);outline-offset:0;
 .listempty{color:var(--muted);font-size:var(--t-sm);padding:var(--s3);border:1px dashed var(--line2);border-radius:var(--r2);text-align:center}
 .listed .btn,.field>.btn,.field>.seg{justify-self:start}
 @media (max-width:420px){.lrow{grid-template-columns:minmax(0,1fr) auto auto auto;gap:4px}.lrow .iconbtn{width:36px}}
+.erow{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;gap:6px;align-items:center;padding:6px;background:var(--surface2);border:1px solid var(--line);border-radius:var(--r2)}
+.erow .ename,.erow .err{grid-column:1 / -1}
+.erow .ewhen{display:flex;flex-wrap:wrap;gap:var(--s2) var(--s3);align-items:center}
+.erow .ewhen .input{width:auto;flex:1 1 150px}
+.erow .echeck{display:inline-flex;align-items:center;gap:6px;min-height:var(--tap);font-size:var(--t-sm);font-weight:600;cursor:pointer}
+.erow .echeck input{width:20px;height:20px;accent-color:var(--accent)}
+.erow .iconbtn{width:40px;height:var(--tap);background:var(--surface)}
+.erow .iconbtn:disabled{opacity:.35;cursor:not-allowed}
+@media (max-width:420px){.erow{gap:4px}.erow .iconbtn{width:36px}}
 .picker{position:relative;display:grid;gap:var(--s2)}
 .picked{display:grid;gap:6px;margin:0;padding:0;list-style:none}
 .picked li{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;gap:6px;align-items:center;padding:6px 6px 6px var(--s3);background:var(--surface2);border:1px solid var(--line);border-radius:var(--r2)}
@@ -1189,7 +1198,7 @@ footer.foot{border-top:1px solid var(--line);color:var(--muted);font-size:var(--
     return m[1] === "segundos" ? "s" : m[1];
   }
   function plainLabel(f) { return (f.label || f.key).replace(/\s*\([^)]*\)\s*$/, ""); }
-  var PLACEHOLDERS = { assets: "bitcoin", events: "Nombre|AAAA-MM-DD" };
+  var PLACEHOLDERS = { assets: "bitcoin" };
 
   function stepDecimals(step) {
     var s = String(step), i = s.indexOf(".");
@@ -1460,6 +1469,117 @@ footer.foot{border-top:1px solid var(--line);color:var(--muted);font-size:var(--
         syncRows();
       };
       ctl.focus = function () { (rowEls[0] ? rowEls[0].input : addBtn).focus(); };
+    } else if (type === "events") {
+      // Dated entries, stored as "Name|YYYY-MM-DD" plus "|yearly" for birthdays.
+      // An untouched row returns its stored text, so lines we cannot read are never dropped or rewritten.
+      var evBox = el("div", { "class": "listed", id: id, role: "list", "aria-labelledby": id + "-l", "aria-describedby": describedBy });
+      var evAdd = el("button", { type: "button", "class": "btn" }, [icon("plus"), el("span", { text: "Añadir evento" })]);
+      var evRows = [];
+      var evEmpty = el("p", { "class": "listempty", text: "Sin eventos. Añade el primero." });
+      var parseEventLine = function (line) {
+        var parts = String(line).split("|"), name = parts.shift().trim();
+        var yearly = parts.length === 2 && parts[1].trim() === "yearly";
+        if (yearly) { parts.pop(); }
+        var m = parts.length === 1 ? /^\s*(\d{4})-(\d{1,2})-(\d{1,2})\s*$/.exec(parts[0]) : null, date = "";
+        if (m) {
+          var iso = m[1] + "-" + ("0" + m[2]).slice(-2) + "-" + ("0" + m[3]).slice(-2), d = new Date(iso + "T00:00:00Z");
+          if (!isNaN(d.getTime()) && d.toISOString().slice(0, 10) === iso) { date = iso; }
+        }
+        return { name: name, date: date, yearly: yearly };
+      };
+      var syncEvents = function () {
+        evRows.forEach(function (r, i) {
+          var n = "evento " + (i + 1);
+          r.up.disabled = i === 0;
+          r.down.disabled = i === evRows.length - 1;
+          r.name.setAttribute("aria-label", "Nombre del " + n);
+          r.date.setAttribute("aria-label", "Fecha del " + n);
+          r.up.setAttribute("aria-label", "Subir " + n);
+          r.down.setAttribute("aria-label", "Bajar " + n);
+          r.rm.setAttribute("aria-label", "Quitar " + n);
+        });
+        evEmpty.hidden = evRows.length > 0;
+      };
+      var addEvent = function (line, focus, after) {
+        var data = parseEventLine(line || "");
+        // 180 leaves room for "|YYYY-MM-DD|yearly" within the server limit of 200 characters.
+        var name = el("input", { type: "text", "class": "input ename", maxlength: "180", autocomplete: "off", placeholder: "Nombre del evento" });
+        var date = el("input", { type: "date", "class": "input" });
+        var yearly = el("input", { type: "checkbox" });
+        name.value = data.name; date.value = data.date; yearly.checked = data.yearly;
+        var up = el("button", { type: "button", "class": "iconbtn" }, [icon("up")]);
+        var down = el("button", { type: "button", "class": "iconbtn" }, [icon("down")]);
+        var rm = el("button", { type: "button", "class": "iconbtn" }, [icon("x")]);
+        var bad = line && !(data.name && data.date)
+          ? el("p", { "class": "err" }, [icon("alert"), el("span", { text: "No se puede leer «" + line + "». Corrige el nombre y la fecha o quítalo." })]) : null;
+        var row = el("div", { "class": "erow", role: "listitem" }, [name,
+          el("div", { "class": "ewhen" }, [date, el("label", { "class": "echeck" }, [yearly, el("span", { text: "Cumpleaños" })])]), up, down, rm, bad]);
+        var rec = { row: row, name: name, date: date, yearly: yearly, up: up, down: down, rm: rm, raw: line || null };
+        var idx = function () { return evRows.indexOf(rec); };
+        var edited = function () {
+          rec.raw = null;
+          if (bad) { bad.hidden = true; }
+          changed();
+        };
+        name.addEventListener("input", function () {
+          if (name.value.indexOf("|") >= 0) { name.value = name.value.replace(/\|/g, " "); }
+          edited();
+        });
+        name.addEventListener("keydown", function (e) {
+          if (e.key === "Enter") { e.preventDefault(); addEvent("", true, rec); changed(); }
+        });
+        date.addEventListener("input", edited);
+        yearly.addEventListener("change", edited);
+        up.addEventListener("click", function () {
+          var i = idx(); if (i < 1) { return; }
+          evRows.splice(i, 1); evRows.splice(i - 1, 0, rec);
+          evBox.insertBefore(row, evRows[i].row); syncEvents(); changed(); (up.disabled ? down : up).focus();
+        });
+        down.addEventListener("click", function () {
+          var i = idx(); if (i < 0 || i >= evRows.length - 1) { return; }
+          evRows.splice(i, 1); evRows.splice(i + 1, 0, rec);
+          evBox.insertBefore(row, evRows[i].row.nextSibling);
+          syncEvents(); changed(); (down.disabled ? up : down).focus();
+        });
+        rm.addEventListener("click", function () {
+          var i = idx(); evRows.splice(i, 1); evBox.removeChild(row); syncEvents(); changed();
+          var nxt = evRows[Math.min(i, evRows.length - 1)];
+          (nxt ? nxt.name : evAdd).focus();
+        });
+        var at = after ? evRows.indexOf(after) + 1 : evRows.length;
+        evRows.splice(at, 0, rec);
+        evBox.insertBefore(row, evRows[at + 1] ? evRows[at + 1].row : evEmpty);
+        syncEvents();
+        if (focus) { name.focus(); }
+      };
+      var isBlank = function (r) { return r.raw === null && !r.name.value.trim() && !r.date.value; };
+      var eventLine = function (r) {
+        if (r.raw !== null) { return r.raw; }
+        return r.name.value.replace(/\|/g, " ").trim() + "|" + r.date.value + (r.yearly.checked ? "|yearly" : "");
+      };
+      evBox.appendChild(evEmpty);
+      evAdd.addEventListener("click", function () { addEvent("", true); changed(); });
+      invalidTarget = evBox;
+      ctl.root = el("div", { "class": "field" }, [el("div", { "class": "field-head" }, [el("span", { "class": "lbl", id: id + "-l", text: f.label })]), evBox, evAdd, helpEl, errEl]);
+      ctl.get = function () { return evRows.filter(function (r) { return !isBlank(r); }).map(eventLine); };
+      ctl.set = function (v) {
+        evRows.slice().forEach(function (r) { evBox.removeChild(r.row); });
+        evRows.length = 0;
+        (v || []).forEach(function (x) { addEvent(x, false); });
+        syncEvents();
+      };
+      ctl.focus = function () { (evRows[0] ? evRows[0].name : evAdd).focus(); };
+      ctl.validate = function () {
+        for (var i = 0; i < evRows.length; i++) {
+          var r = evRows[i];
+          if (isBlank(r)) { continue; }
+          var data = parseEventLine(eventLine(r));
+          if (!data.name) { return "Evento " + (i + 1) + ": escribe un nombre."; }
+          if (!data.date) { return "Evento " + (i + 1) + ": elige una fecha."; }
+        }
+        return "";
+      };
+      ctl.set(value);
     } else if (type === "color") {
       var HEX = /^#[0-9a-fA-F]{6}$/;
       var picker = el("input", { type: "color", id: id, "aria-label": f.label + " (selector)" });
