@@ -269,6 +269,7 @@ class EventsEditorTest(ServerBase):
         text = page.decode("utf-8")
         self.assertIn('type === "events"', text)
         self.assertIn('text: "Cada año"', text)
+        self.assertIn('text: "Destacado"', text)
         self.assertNotRegex(text, "(?i)cumplea|birthday")
 
 

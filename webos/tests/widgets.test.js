@@ -135,6 +135,19 @@ test('countdown screen: empty and hidden texts never call a later event past', (
   assert.deepStrictEqual(t(3, 1), { title: 'Sin eventos este mes', note: '1 más adelante · 3 pasados ocultos' });
 });
 
+test('countdown: the "star" flag combines with "yearly" in any order and does not change order or window', () => {
+  const c = W.countdown, today = { y: 2026, m: 11, d: 10 };
+  const ev = c.parseEvents(['A|2026-11-20|star', 'B|2000-11-12|yearly|star', 'C|2000-11-12|star|yearly', 'D|2026-11-11',
+    'Far|2027-06-01|star', 'Bad|2026-11-11|star|gold']);
+  assert.deepStrictEqual(ev.map(e => [e.star, e.yearly]), [[true, false], [true, true], [true, true], [false, false], [true, false], [false, false]]);
+  assert.strictEqual(ev[5].date, null);
+  const b = c.buildCountdown(ev, today, false);
+  assert.deepStrictEqual(b.rows.map(r => [r.name, !!r.star]), [['D', false], ['B', true], ['C', true], ['A', true], ['Bad', false]]);
+  assert.strictEqual(b.hiddenLater, 1);
+  assert.strictEqual(c.frameRate(b.rows), 12);
+  assert.strictEqual(c.frameRate(c.buildCountdown(ev.slice(3, 4), today, false).rows), 2);
+});
+
 // ---- rates ------------------------------------------------------------------
 test('rates: CoinGecko canned JSON', () => {
   const rows = W.rates.parseCrypto(fixture('coingecko'), ['bitcoin', 'ethereum', 'solana', 'missing'], 'usd');

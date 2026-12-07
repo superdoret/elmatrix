@@ -82,6 +82,58 @@ test('countdown run: stays long enough for every page, the page indicator shows,
   assert.ok(lit(e.fb) > 20, 'shows "Sin eventos próximos"');
 });
 
+// Draws one page and returns the framebuffer plus the boxes the widget reports for its texts and stars.
+function drawRows(rows, listMode, t, quality, height) {
+  const c = W.countdown, h = harness('countdown');
+  if (height) { h.fb.resize(192, height); h.ctx.h = height; }
+  if (quality) h.ctx.quality = quality;
+  h.fb.clear(0);
+  const boxes = c.drawPage(h.ctx, rows, listMode, t);
+  return { fb: h.fb, boxes };
+}
+const row = (name, days, star) => ({ name, days, invalid: false, star });
+const overlap = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+const LAYOUTS = {
+  single: [[row('Navidad', 18, true)], false],
+  singleLong: [[row('Aniversario de los abuelos en la playa', 30, true)], false],
+  singleToday: [[row('Navidad', 0, true)], false],
+  grouped: [[row('Hoy es el dia', 0, true), row('Un nombre larguisimo para probar el recorte', 12, true), row('Viaje', 20, false), row('Otro', 31, true)], false],
+  list: [[row('Hoy', 0, true), row('Manana', 1, true), row('Un nombre larguisimo para probar el recorte', 12, true), row('Viaje', 20, false), row('Otro', 31, true)], true]
+};
+
+Object.keys(LAYOUTS).forEach(name => {
+  test('countdown highlight (' + name + '): stars and sparkles never cover the text, at any moment', () => {
+    const [rows, listMode] = LAYOUTS[name];
+    [100, 108].forEach(height => [0, 0.4, 1.3, 2.7, 4.9].forEach(t => {
+      const { fb, boxes } = drawRows(rows, listMode, t, 1, height);
+      const texts = boxes.filter(b => b.kind === 'text'), stars = boxes.filter(b => b.kind === 'star');
+      assert.ok(stars.length >= rows.filter(r => r.star).length, 'every highlighted row has a star');
+      stars.forEach(s => {
+        assert.ok(s.x >= 0 && s.y >= 0 && s.x + s.w <= 192 && s.y + s.h <= height, 'star on screen');
+        texts.forEach(tx => assert.ok(!overlap(s, tx), 'star over text at t=' + t));
+      });
+      const plain = drawRows(rows.map(r => Object.assign({}, r, { star: false })), listMode, t, 1, height);
+      assert.ok(plain.boxes.every(b => b.kind === 'text'), 'no decoration without a highlight');
+      texts.forEach(b => {
+        for (let y = b.y; y < b.y + b.h; y++) for (let x = b.x; x < b.x + b.w; x++) {
+          const px = fb.getPixel(x, y);
+          assert.ok(px === b.color || px === b.background, 'foreign pixel in a text box at ' + x + ',' + y + ' t=' + t);
+        }
+      });
+    }));
+  });
+});
+
+test('countdown highlight: gold name, twinkling animation, confetti only when it is today, fewer particles on low quality', () => {
+  const at = (days, t, quality) => drawRows([row('Navidad', days, true)], false, t, quality);
+  const later = at(18, 0), today = at(0, 0);
+  assert.strictEqual(later.boxes.find(b => b.kind === 'text').color, 0xffd23c);
+  assert.notStrictEqual(sig(later.fb), sig(at(18, 0.7).fb), 'animated');
+  const confetti = r => { let n = 0; const texts = r.boxes.filter(b => b.kind !== 'decor'); for (let y = 0; y < 108; y++) for (let x = 0; x < 192; x++) if (r.fb.getPixel(x, y) && !texts.some(b => x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h)) n++; return n; };
+  assert.ok(confetti(today) > confetti(later) + 30, 'celebration on the day');
+  assert.ok(confetti(at(0, 0, 0.3)) < confetti(today), 'performance levels scale the particles');
+});
+
 // ---- forecast ---------------------------------------------------------------------------------------------
 test('forecast: geocoding search results parse to name, coordinates, time zone, region and country', () => {
   const r = W.forecast.parseSearch(fx('geocoding/rosario'));

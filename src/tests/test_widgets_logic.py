@@ -17,6 +17,7 @@ sys.path.insert(0, os.path.join(SRC, "simulator"))
 import net
 import paths
 import places
+import rgbmatrix
 import widget_base
 from widgets import (countdown, forecast, navidad, news, notify, pixelart, rates, sports, sysinfo,
                      weather, worldclock)
@@ -272,26 +273,25 @@ class CountdownTests(unittest.TestCase):
         self.assertEqual(countdown.days_left(date(2028, 3, 1), date(2028, 2, 28)), 2)  # leap year
 
     def test_build_rows_and_show_past(self):
-        events = [("past", date(2026, 1, 1), False), ("far", date(2026, 12, 10), False),
-                  ("today", self.TODAY, False), ("soon", date(2026, 11, 12), False)]
+        events = [("past", date(2026, 1, 1), False, False), ("far", date(2026, 12, 10), False, False),
+                  ("today", self.TODAY, False, False), ("soon", date(2026, 11, 12), False, False)]
         self.assertEqual(countdown.build_rows(events, self.TODAY),
-                         [("today", 0), ("soon", 2), ("far", 30)])
+                         [("today", 0, False), ("soon", 2, False), ("far", 30, False)])
         with_past = countdown.build_rows(events, self.TODAY, show_past=True)
         self.assertEqual(with_past[-1][0], "past")
 
     def test_parse_events_reads_the_yearly_flag(self):
         lines = ["Ana|1990-03-07|yearly", "Boda|2027-06-05", "x|2027-01-01|monthly", "y|2027-02-31|yearly"]
         self.assertEqual(countdown.parse_events(lines),
-                         [("Ana", date(1990, 3, 7), True), ("Boda", date(2027, 6, 5), False)])
+                         [("Ana", date(1990, 3, 7), True, False), ("Boda", date(2027, 6, 5), False, False)])
 
     def test_yearly_events_count_to_the_next_occurrence_and_are_never_past(self):
         events = countdown.parse_events(["Hoy|1990-11-10|yearly", "Ayer|1985-11-09|yearly",
                                          "Manana|2000-11-11|yearly", "Vieja|2026-11-09"])
         self.assertEqual(countdown.build_rows(events, self.TODAY),
-                         [("Hoy", 0), ("Manana", 1)])
+                         [("Hoy", 0, False), ("Manana", 1, False)])
 
     def test_yearly_feb_29_event_falls_on_feb_28_in_non_leap_years(self):
-        events = [("Leo", date(2000, 2, 29), True)]
         for today, days in ((date(2027, 2, 28), 0), (date(2027, 3, 1), 365),
                             (date(2028, 2, 28), 1), (date(2028, 2, 29), 0)):
             with self.subTest(today=today):
@@ -301,7 +301,7 @@ class CountdownTests(unittest.TestCase):
         events = countdown.parse_events(["Old|2026-01-01", "Far|2026-12-09", "Recent A|2026-11-01",
                                          "Tie A|2026-12-01", "Recent B|2026-11-01",
                                          "Tie B|1990-12-01|yearly"])
-        self.assertEqual([n for n, _ in countdown.build_rows(events, self.TODAY, show_past=True)],
+        self.assertEqual([r[0] for r in countdown.build_rows(events, self.TODAY, show_past=True)],
                          ["Tie A", "Tie B", "Far", "Recent A", "Recent B", "Old"])
 
     def test_screen_shows_up_to_the_same_day_next_month(self):
@@ -324,6 +324,53 @@ class CountdownTests(unittest.TestCase):
         self.assertEqual(countdown.empty_lines(countdown.parse_events(["V|2020-01-01"]), self.TODAY),
                          ["Sin eventos"])
         self.assertEqual(countdown.empty_lines([], self.TODAY), ["Sin eventos"])
+
+    def test_star_flag_combines_with_yearly_in_any_order(self):
+        events = countdown.parse_events(["A|2026-11-20|star", "B|2000-11-12|yearly|star",
+                                         "C|2000-11-12|star|yearly", "D|2026-11-11",
+                                         "Far|2027-06-01|star", "Bad|2026-11-11|star|gold"])
+        self.assertEqual([(e[0], e[2], e[3]) for e in events],
+                         [("A", False, True), ("B", True, True), ("C", True, True),
+                          ("D", False, False), ("Far", False, True)])
+        self.assertEqual(countdown.build_rows(events, self.TODAY),
+                         [("D", 1, False), ("B", 2, True), ("C", 2, True), ("A", 10, True)])
+
+    def _frame(self, name, days, star, t):
+        canvas = rgbmatrix.FrameCanvas(64, 32)
+        countdown.Countdown().draw_event(canvas, t, name, days, star)
+        return {(x, y): canvas._px[y * 64 + x] for y in range(32) for x in range(64)
+                if canvas._px[y * 64 + x] != (0, 0, 0)}
+
+    def test_highlighted_event_adds_gold_and_sparkles_without_touching_the_text(self):
+        for name, days in (("Navidad", 18), ("Un nombre muy largo", 0), ("Viaje", 365)):
+            for t in (0.0, 0.3, 0.9, 1.7, 2.6):
+                with self.subTest(name=name, days=days, t=t):
+                    plain, star = self._frame(name, days, False, t), self._frame(name, days, True, t)
+                    self.assertTrue(set(plain) <= set(star), "no text pixel is erased")
+                    extra = set(star) - set(plain)
+                    self.assertTrue(extra, "something sparkles")
+                    near = [(x, y) for x, y in extra
+                            if any((x + dx, y + dy) in plain for dx in (-1, 0, 1) for dy in (-1, 0, 1))]
+                    self.assertEqual(near, [], "decoration touches the text")
+                    self.assertNotEqual({star[p] for p in plain}, {plain[p] for p in plain})
+
+    def test_highlighted_event_today_celebrates_and_animates(self):
+        later, today = self._frame("Navidad", 18, True, 0.3), self._frame("Navidad", 0, True, 0.3)
+        extra = lambda frame, days: len(set(frame) - set(self._frame("Navidad", days, False, 0.3)))
+        self.assertGreater(extra(today, 0), extra(later, 18) + 5)
+        self.assertNotEqual(later, self._frame("Navidad", 18, True, 0.9))
+
+    def test_confetti_and_sparkles_never_land_on_the_led_stars(self):
+        for tenth in range(40):
+            frame = self._frame("Concierto", 0, True, tenth / 10.0)
+            for left in (2, 64 - 7):
+                lit = [frame[(left + x, 15 + y)] for y, line in enumerate(countdown.STAR)
+                       for x, c in enumerate(line) if (left + x, 15 + y) in frame]
+                with self.subTest(t=tenth / 10.0, left=left):
+                    self.assertEqual(len(set(lit)), 1, "a star has a single colour")
+                    self.assertEqual(len(lit), sum(line.count("X") for line in countdown.STAR))
+                    box = [(left + x, 15 + y) for x in range(5) for y in range(5)]
+                    self.assertEqual(sum(p in frame for p in box), len(lit), "nothing else inside the star box")
 
     def test_every_event_gets_a_page_in_one_visit(self):
         # 5 events in an 8 s visit used to show only the first 2-3 of them

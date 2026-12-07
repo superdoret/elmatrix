@@ -8,7 +8,7 @@ A "places" field is a list picked with the web panel city picker; `source` says
 where suggestions come from ("tz": offline cities with a time zone, stored as
 "Label|Zone"; "geo": geocoding, stored as "Label|lat|lon"). See places.py.
 An "events" field is a list of dated entries with its own panel editor, stored as
-"Name|YYYY-MM-DD" or "Name|YYYY-MM-DD|yearly". See events.py.
+"Name|YYYY-MM-DD" with optional "|yearly" and "|star" flags. See events.py.
 """
 from dataclasses import dataclass, asdict
 from typing import Any, Optional, Tuple
@@ -171,7 +171,7 @@ WIDGETS: Tuple[Widget, ...] = (
            "Reloj", module="widgets.countdown",
            settings=(
                Field("events", "Eventos", "events", ["Ano nuevo|2027-01-01"],
-                     "Marca «Cada año» para que un evento se repita cada año. La lista se ordena por fecha "
+                     "Marca «Cada año» para que un evento se repita cada año y «Destacado» para que brille en pantalla. La lista se ordena por fecha "
                      "al abrirla y al guardar. En el panel salen, uno tras otro, los del próximo mes: de hoy al "
                      "mismo día del mes siguiente (si no caben en la duración, la visita se alarga)."),
                Field("show_past", "Mostrar eventos pasados", "bool", False),

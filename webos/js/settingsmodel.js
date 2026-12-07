@@ -100,7 +100,7 @@
     }
     if (field.itemEditor === 'event') {
       var ev = (E.util || require('./util.js')).parseEvent(v), d = ev.date;
-      return ev.name + '  ·  ' + (d ? pad2(d.d) + '/' + pad2(d.m) + '/' + d.y : 'fecha inválida') + (ev.yearly ? '  ·  cada año' : '');
+      return ev.name + '  ·  ' + (d ? pad2(d.d) + '/' + pad2(d.m) + '/' + d.y : 'fecha inválida') + (ev.yearly ? '  ·  cada año' : '') + (ev.star ? '  ·  destacado' : '');
     }
     return String(v);
   };
@@ -274,9 +274,10 @@
     return {
       mode: 'date', title: s.title, col: s.col,
       cols: [{ label: 'Día', value: pad2(s.d) }, { label: 'Mes', value: MONTHS_ES[s.m - 1] }, { label: 'Año', value: String(s.y) },
-        { label: 'Repetir', value: s.yearly ? 'Cada año' : 'Una sola vez', wide: true }],
-      summary: dow + ' ' + s.d + ' de ' + MONTHS_ES[s.m - 1] + ' de ' + s.y + (s.yearly ? '  ·  se repite cada año' : ''),
-      hint: 'Izquierda/Derecha: día, mes, año o repetir  ·  Arriba/Abajo: cambiar  ·  OK: aceptar  ·  Atrás: cancelar'
+        { label: 'Repetir', value: s.yearly ? 'Cada año' : 'Una sola vez', wide: true },
+        { label: 'Destacado', value: s.star ? 'Sí' : 'No', wide: true }],
+      summary: dow + ' ' + s.d + ' de ' + MONTHS_ES[s.m - 1] + ' de ' + s.y + (s.yearly ? '  ·  se repite cada año' : '') + (s.star ? '  ·  destacado' : ''),
+      hint: 'Izquierda/Derecha: día, mes, año, repetir o destacar  ·  Arriba/Abajo: cambiar  ·  OK: aceptar  ·  Atrás: cancelar'
     };
   };
 
@@ -395,8 +396,8 @@
         name = name.replace(/\|/g, ' ').trim();
         if (!name) { if (index >= 0) { list.splice(index, 1); self._clampCursor(s); } return; }
         var d = ev.date || { y: today.getFullYear(), m: today.getMonth() + 1, d: today.getDate() };
-        self._openDate('Fecha de «' + name + '»', d, ev.yearly, function (picked) {
-          var line = name + '|' + ymdString(picked.y, picked.m, picked.d) + (picked.yearly ? '|yearly' : '');
+        self._openDate('Fecha de «' + name + '»', d, ev, function (picked) {
+          var line = name + '|' + ymdString(picked.y, picked.m, picked.d) + (picked.yearly ? '|yearly' : '') + (picked.star ? '|star' : '');
           put(line);
           self._focusItem(s, index >= 0 ? index : list.indexOf(line));
           self._changed();
@@ -411,26 +412,27 @@
 
   /* ---- date picker ---- */
 
-  SettingsModel.prototype._openDate = function (title, ymd, yearly, done) {
+  SettingsModel.prototype._openDate = function (title, ymd, flags, done) {
     var y = Math.max(MIN_YEAR, Math.min(MAX_YEAR, ymd.y));
-    this.stack.push({ type: 'date', title: title, y: y, m: ymd.m, d: Math.min(ymd.d, daysInMonth(y, ymd.m)), yearly: yearly, col: 0, done: done });
+    this.stack.push({ type: 'date', title: title, y: y, m: ymd.m, d: Math.min(ymd.d, daysInMonth(y, ymd.m)), yearly: flags.yearly, star: flags.star, col: 0, done: done });
   };
 
   SettingsModel.prototype._dateKey = function (name) {
     var s = this.top();
     switch (name) {
-      case 'left': s.col = (s.col + 3) % 4; break;
-      case 'right': s.col = (s.col + 1) % 4; break;
+      case 'left': s.col = (s.col + 4) % 5; break;
+      case 'right': s.col = (s.col + 1) % 5; break;
       case 'up': case 'down': {
         var dir = name === 'up' ? 1 : -1;
         if (s.col === 0) { var dim = daysInMonth(s.y, s.m); s.d = ((s.d - 1 + dir + dim) % dim) + 1; }
         else if (s.col === 1) s.m = ((s.m - 1 + dir + 12) % 12) + 1;
         else if (s.col === 2) s.y = Math.max(MIN_YEAR, Math.min(MAX_YEAR, s.y + dir));
-        else s.yearly = !s.yearly;
+        else if (s.col === 3) s.yearly = !s.yearly;
+        else s.star = !s.star;
         s.d = Math.min(s.d, daysInMonth(s.y, s.m)); // changing month or year never leaves an impossible day
         break;
       }
-      case 'ok': { this.stack.pop(); s.done({ y: s.y, m: s.m, d: s.d, yearly: s.yearly }); this._changed(); break; }
+      case 'ok': { this.stack.pop(); s.done({ y: s.y, m: s.m, d: s.d, yearly: s.yearly, star: s.star }); this._changed(); break; }
       case 'back': this.stack.pop(); break;
       default: return null;
     }

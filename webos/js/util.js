@@ -32,14 +32,15 @@
 
   function weekdayOfYMD(ymd) { return new Date(Date.UTC(ymd.y, ymd.m - 1, ymd.d)).getUTCDay(); }
 
-  /* 'Name|YYYY-MM-DD' (once) or 'Name|YYYY-MM-DD|yearly' (every year) -> {name, date:{y,m,d}|null, yearly}.
-   * Anything else after the name leaves the date null, so the entry is shown as invalid. */
+  /* 'Name|YYYY-MM-DD' plus optional flags in any order: 'yearly' (every year) and 'star' (highlighted)
+   * -> {name, date:{y,m,d}|null, yearly, star}. An unknown flag leaves the date null, so the entry is shown as invalid. */
+  var EVENT_FLAGS = ['yearly', 'star'];
   function parseEvent(line) {
     var parts = String(line).split('|');
-    var name = parts.shift().trim();
-    var yearly = parts.length > 1 && parts[parts.length - 1].trim() === 'yearly';
-    if (yearly) parts.pop();
-    return { name: name, date: parts.length ? parseYMD(parts.join('|')) : null, yearly: yearly };
+    var name = parts.shift().trim(), date = parts.length ? parseYMD(parts.shift()) : null;
+    var flags = parts.map(function (f) { return f.trim(); });
+    var known = flags.every(function (f) { return EVENT_FLAGS.indexOf(f) >= 0; });
+    return { name: name, date: known ? date : null, yearly: known && flags.indexOf('yearly') >= 0, star: known && flags.indexOf('star') >= 0 };
   }
 
   // Next yearly occurrence of `date` on or after `today`. Feb 29 falls on Feb 28 in non-leap years.

@@ -1470,7 +1470,7 @@ footer.foot{border-top:1px solid var(--line);color:var(--muted);font-size:var(--
       };
       ctl.focus = function () { (rowEls[0] ? rowEls[0].input : addBtn).focus(); };
     } else if (type === "events") {
-      // Dated entries, stored as "Name|YYYY-MM-DD" plus "|yearly" when it repeats every year.
+      // Dated entries, stored as "Name|YYYY-MM-DD" plus the optional flags "|yearly" (every year) and "|star" (highlighted).
       // An untouched row returns its stored text, so lines we cannot read are never dropped or rewritten.
       var evBox = el("div", { "class": "listed", id: id, role: "list", "aria-labelledby": id + "-l", "aria-describedby": describedBy });
       var evAdd = el("button", { type: "button", "class": "btn" }, [icon("plus"), el("span", { text: "Añadir evento" })]);
@@ -1478,14 +1478,14 @@ footer.foot{border-top:1px solid var(--line);color:var(--muted);font-size:var(--
       var evEmpty = el("p", { "class": "listempty", text: "Sin eventos. Añade el primero." });
       var parseEventLine = function (line) {
         var parts = String(line).split("|"), name = parts.shift().trim();
-        var yearly = parts.length === 2 && parts[1].trim() === "yearly";
-        if (yearly) { parts.pop(); }
-        var m = parts.length === 1 ? /^\s*(\d{4})-(\d{1,2})-(\d{1,2})\s*$/.exec(parts[0]) : null, date = "";
+        var flags = parts.slice(1).map(function (p) { return p.trim(); });
+        var known = flags.every(function (p) { return p === "yearly" || p === "star"; });
+        var m = known && parts.length ? /^\s*(\d{4})-(\d{1,2})-(\d{1,2})\s*$/.exec(parts[0]) : null, date = "";
         if (m) {
           var iso = m[1] + "-" + ("0" + m[2]).slice(-2) + "-" + ("0" + m[3]).slice(-2), d = new Date(iso + "T00:00:00Z");
           if (!isNaN(d.getTime()) && d.toISOString().slice(0, 10) === iso) { date = iso; }
         }
-        return { name: name, date: date, yearly: yearly };
+        return { name: name, date: date, yearly: known && flags.indexOf("yearly") >= 0, star: known && flags.indexOf("star") >= 0 };
       };
       // Same order as the countdown screen: upcoming by days left (yearly ones by their next occurrence), then past
       // ones most recent first, then unreadable lines. Ties keep the stored order. Applied only when the rows are
@@ -1516,17 +1516,18 @@ footer.foot{border-top:1px solid var(--line);color:var(--muted);font-size:var(--
       };
       var addEvent = function (line, focus, after) {
         var data = parseEventLine(line || "");
-        // 180 leaves room for "|YYYY-MM-DD|yearly" within the server limit of 200 characters.
-        var name = el("input", { type: "text", "class": "input ename", maxlength: "180", autocomplete: "off", placeholder: "Nombre del evento" });
+        // 175 leaves room for "|YYYY-MM-DD|yearly|star" within the server limit of 200 characters.
+        var name = el("input", { type: "text", "class": "input ename", maxlength: "175", autocomplete: "off", placeholder: "Nombre del evento" });
         var date = el("input", { type: "date", "class": "input" });
         var yearly = el("input", { type: "checkbox" });
-        name.value = data.name; date.value = data.date; yearly.checked = data.yearly;
+        var star = el("input", { type: "checkbox" });
+        name.value = data.name; date.value = data.date; yearly.checked = data.yearly; star.checked = data.star;
         var rm = el("button", { type: "button", "class": "iconbtn" }, [icon("x")]);
         var bad = line && !(data.name && data.date)
           ? el("p", { "class": "err" }, [icon("alert"), el("span", { text: "No se puede leer «" + line + "». Corrige el nombre y la fecha o quítalo." })]) : null;
         var row = el("div", { "class": "erow", role: "listitem" }, [name,
-          el("div", { "class": "ewhen" }, [date, el("label", { "class": "echeck" }, [yearly, el("span", { text: "Cada año" })])]), rm, bad]);
-        var rec = { row: row, name: name, date: date, yearly: yearly, rm: rm, raw: line || null };
+          el("div", { "class": "ewhen" }, [date, el("label", { "class": "echeck" }, [yearly, el("span", { text: "Cada año" })]), el("label", { "class": "echeck" }, [star, el("span", { text: "Destacado" })])]), rm, bad]);
+        var rec = { row: row, name: name, date: date, yearly: yearly, star: star, rm: rm, raw: line || null };
         var idx = function () { return evRows.indexOf(rec); };
         var edited = function () {
           rec.raw = null;
@@ -1542,6 +1543,7 @@ footer.foot{border-top:1px solid var(--line);color:var(--muted);font-size:var(--
         });
         date.addEventListener("input", edited);
         yearly.addEventListener("change", edited);
+        star.addEventListener("change", edited);
         rm.addEventListener("click", function () {
           var i = idx(); evRows.splice(i, 1); evBox.removeChild(row); syncEvents(); changed();
           var nxt = evRows[Math.min(i, evRows.length - 1)];
@@ -1556,7 +1558,7 @@ footer.foot{border-top:1px solid var(--line);color:var(--muted);font-size:var(--
       var isBlank = function (r) { return r.raw === null && !r.name.value.trim() && !r.date.value; };
       var eventLine = function (r) {
         if (r.raw !== null) { return r.raw; }
-        return r.name.value.replace(/\|/g, " ").trim() + "|" + r.date.value + (r.yearly.checked ? "|yearly" : "");
+        return r.name.value.replace(/\|/g, " ").trim() + "|" + r.date.value + (r.yearly.checked ? "|yearly" : "") + (r.star.checked ? "|star" : "");
       };
       evBox.appendChild(evEmpty);
       evAdd.addEventListener("click", function () { addEvent("", true); changed(); });

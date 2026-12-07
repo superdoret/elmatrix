@@ -134,11 +134,12 @@ class SettingsTest(DataDirTestCase):
         self.assertEqual(cfg["zones"], ["Castellón|Europe/Madrid", "UTC"])
 
     def test_events_accept_one_time_and_yearly_entries(self):
-        lines = ["Boda|2027-06-05", "Ana|1990-03-07|yearly"]
+        lines = ["Boda|2027-06-05", "Ana|1990-03-07|yearly", "Xmas|2026-12-25|yearly|star",
+                 "Yo|2026-12-25|star|yearly", "Fin|2026-12-31|star"]
         self.assertEqual(settings.set_widget_cfg("countdown", {"events": lines})["events"], lines)
 
     def test_events_reject_invalid_entries_on_save(self):
-        for bad in ("sin fecha", "x|2027-02-31", "|2027-01-01", "x|2027-01-01|monthly",
+        for bad in ("sin fecha", "x|2027-02-31", "|2027-01-01", "x|2027-01-01|monthly", "x|2027-01-01|star|gold",
                     "a|b|2027-01-01"):
             with self.subTest(line=bad):
                 with self.assertRaises(settings.SettingsError) as ctx:

@@ -97,7 +97,7 @@ Los ajustes comparten tres piezas, todas manejables solo con el mando:
 - **Editor de listas** (Frases positivas, Palabra, Reloj mundial, Cuenta regresiva): cada elemento se edita con OK, **Amarillo** lo borra, **+ Añadir** crea uno nuevo y Izquierda/Derecha saltan de 10 en 10 en listas largas (arriba a la derecha se ve el total y la posición, por ejemplo `252 elementos · 14/252`). En las listas con valores originales aparece **Restaurar lista original**; pide una segunda confirmación (OK de nuevo) y cualquier otra tecla la cancela.
 - **Buscador** (ciudades del reloj mundial, ciudad del pronóstico, equipo de deportes): una fila de filtro (región o deporte, con Izquierda/Derecha), una fila **Buscar** (OK abre el teclado en pantalla; los resultados se actualizan mientras escribes) y la lista de resultados. Muestra **Buscando…**, **Sin resultados** o **Sin conexión** según el caso.
 - **Orden de los eventos**: la lista de Cuenta regresiva sigue el orden de la pantalla (próximos, luego pasados del más reciente al más antiguo, y al final los inválidos), incluidos los pasados; al añadir o cambiar la fecha, el cursor sigue al evento.
-- **Selector de fecha** (Cuenta regresiva): cuatro columnas día / mes / año (desde 1900) / repetir (**Una sola vez** o **Cada año**); Izquierda/Derecha cambian de columna y Arriba/Abajo el valor. Nunca deja una fecha imposible (31 de febrero se ajusta solo).
+- **Selector de fecha** (Cuenta regresiva): cinco columnas día / mes / año (desde 1900) / repetir (**Una sola vez** o **Cada año**) / **Destacado** (Sí o No); Izquierda/Derecha cambian de columna y Arriba/Abajo el valor. Nunca deja una fecha imposible (31 de febrero se ajusta solo).
 
 | Widget | Qué se edita |
 |--------|--------------|
@@ -110,7 +110,7 @@ Los ajustes comparten tres piezas, todas manejables solo con el mando:
 
 **Reloj mundial y entradas sin zona** (1.6.2): una ciudad guardada solo con el nombre (versiones antiguas, escritura libre) ya no desaparece. Al cargar los ajustes se busca su zona por el nombre en la lista de ciudades (sin importar mayúsculas ni acentos; también «New York», «London»…) y se corrige sola; si no se puede (nombre desconocido o ambiguo, p. ej. «Córdoba») el widget la muestra igualmente con «ZONA NO VÁLIDA» y en Ajustes aparece como «(sin zona: elige una ciudad)»: OK abre el buscador para arreglarla y Amarillo la borra. Las ciudades solo se añaden con el buscador, nunca con texto libre.
 
-Los ajustes guardados con versiones anteriores siguen funcionando: la ciudad de texto del pronóstico se convierte una vez en una ciudad con coordenadas (se busca sola la primera vez que el widget se muestra con red), el equipo guardado como texto se busca y se recuerda con su identificador, y las listas de zonas y eventos conservan su formato `Nombre|Zona` / `Nombre|AAAA-MM-DD` (los eventos que se repiten cada año añaden `|yearly`).
+Los ajustes guardados con versiones anteriores siguen funcionando: la ciudad de texto del pronóstico se convierte una vez en una ciudad con coordenadas (se busca sola la primera vez que el widget se muestra con red), el equipo guardado como texto se busca y se recuerda con su identificador, y las listas de zonas y eventos conservan su formato `Nombre|Zona` / `Nombre|AAAA-MM-DD` (los eventos que se repiten cada año añaden `|yearly` y los destacados `|star`).
 
 Horas del reloj mundial en webOS 3 (Chromium 38): no se confía en `Intl` para zonas horarias, así que **las 266 ciudades** (169 zonas IANA distintas) usan la tabla propia de `js/zones.js` (desplazamientos y reglas de horario de verano UE, EE. UU., Australia, Nueva Zelanda, Chile, Israel y Egipto). Una prueba compara la tabla con `Intl` de Node para todas las ciudades durante 2026 y 2027, con muestreo horario alrededor de los cambios de hora. Quedaron fuera las zonas con reglas que la tabla no modela (Marruecos, Cuba, Líbano, Groenlandia, Azores…).
 
@@ -137,6 +137,10 @@ El texto se actualiza una vez por segundo y solo si cambió, así que el propio 
 | Mínimo | 192 columnas | cuadrados planos, sin brillo | máx. 12 | 30 % |
 
 **Todos los niveles usan la misma rejilla de 192 columnas**: los widgets colocan sus textos pensando en ella, y una rejilla más gruesa los hacía solaparse (Cuenta regresiva, Cotizaciones, Pronóstico). Un nivel ahorra trabajo con el aspecto del LED, los fotogramas y las partículas, nunca cambiando la rejilla. Las escenas de **Navidad** están dibujadas sobre una rejilla de diseño de 192x100; si la rejilla fuera menor se dibujan fuera de pantalla y se **reducen con un filtro de caja** (sin recortar nada, centradas). Los widgets pesados (fuegos artificiales, estrellas, acuario, chimenea, escenas de Navidad) reducen su número de partículas con el factor de calidad (`ctx.quality`) sin dejar de animarse; el acuario omite los rayos de luz. No se incluyó un nivel «Auto» (bajar solo de nivel): habría que decidir con medidas ruidosas de una TV real y se prefirió dejarlo manual.
+
+### Cuenta regresiva: eventos destacados
+
+Un evento con **Destacado** en Sí se ve con una estrella dorada que titila, el nombre en dorado y destellos alrededor; si es hoy, hay confeti y fuegos artificiales. Los efectos nunca tapan los textos, usan menos partículas en los niveles de rendimiento Ahorro y Mínimo, y no cambian el orden ni saltan la ventana de un mes.
 
 ### Cuenta regresiva: muchos eventos
 

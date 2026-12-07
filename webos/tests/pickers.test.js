@@ -297,14 +297,14 @@ test('event editor: name via keyboard, date via arrows; month/year changes clamp
   type(m, 'Cumple'); finish(m);
   let v = m.view();
   assert.strictEqual(v.mode, 'date');
-  assert.deepStrictEqual(v.cols.map(c => c.value), ['31', 'enero', '2026', 'Una sola vez']);
+  assert.deepStrictEqual(v.cols.map(c => c.value), ['31', 'enero', '2026', 'Una sola vez', 'No']);
   assert.strictEqual(v.summary, 'sábado 31 de enero de 2026');
   press(m, 'right', 'up'); // month -> febrero: day clamps to 28
   v = m.view();
-  assert.deepStrictEqual(v.cols.map(c => c.value), ['28', 'febrero', '2026', 'Una sola vez']);
+  assert.deepStrictEqual(v.cols.map(c => c.value), ['28', 'febrero', '2026', 'Una sola vez', 'No']);
   press(m, 'right', 'up', 'up', 'left', 'left'); // year 2028 (leap), back to the day column
   press(m, 'up'); // day 28 -> 29 exists in 2028
-  assert.deepStrictEqual(m.view().cols.map(c => c.value), ['29', 'febrero', '2028', 'Una sola vez']);
+  assert.deepStrictEqual(m.view().cols.map(c => c.value), ['29', 'febrero', '2028', 'Una sola vez', 'No']);
   press(m, 'up'); // wraps to day 1 of the month
   assert.strictEqual(m.view().cols[0].value, '01');
   press(m, 'down', 'down'); // 01 -> 29 -> 28
@@ -320,11 +320,11 @@ test('event editor: editing keeps the stored date, invalid stored dates start at
   openField(m, 'Cuenta regresiva', 'Eventos');
   assert.strictEqual(m.view().rows[1].label, 'Roto  ·  fecha inválida'); // invalid entries are listed last
   press(m, 'down', 'ok'); finish(m);
-  assert.deepStrictEqual(m.view().cols.map(c => c.value), ['15', 'junio', '2026', 'Una sola vez']);
+  assert.deepStrictEqual(m.view().cols.map(c => c.value), ['15', 'junio', '2026', 'Una sola vez', 'No']);
   press(m, 'back');
   assert.strictEqual(settings.widgets.countdown.config.events[0], 'Roto|2027-02-31', 'cancel keeps the old entry');
   press(m, 'up', 'ok'); for (let i = 0; i < 5; i++) m.backspace(); type(m, 'A|B'); finish(m);
-  assert.deepStrictEqual(m.view().cols.map(c => c.value), ['04', 'marzo', '2027', 'Una sola vez']);
+  assert.deepStrictEqual(m.view().cols.map(c => c.value), ['04', 'marzo', '2027', 'Una sola vez', 'No']);
   press(m, 'ok');
   assert.strictEqual(settings.widgets.countdown.config.events[1], 'A B|2027-03-04');
   press(m, 'ok'); for (let i = 0; i < 10; i++) m.backspace(); finish(m); // empty name on edit deletes
@@ -336,7 +336,7 @@ test('event editor: the fourth column makes an event yearly; editing keeps the s
   openField(m, 'Cuenta regresiva', 'Eventos');
   assert.match(m.view().hint, /OK en un evento.*se repita cada año/);
   gotoRow(m, '+ Añadir'); press(m, 'ok'); type(m, 'Ana'); finish(m);
-  press(m, 'left', 'up'); // left from the day column wraps to the repeat column
+  press(m, 'left', 'left', 'up'); // two columns left of the day column: repeat
   let v = m.view();
   assert.strictEqual(v.col, 3);
   assert.deepStrictEqual(v.cols[3], { label: 'Repetir', value: 'Cada año', wide: true });
@@ -350,10 +350,10 @@ test('event editor: the fourth column makes an event yearly; editing keeps the s
 
   settings.widgets.countdown.config.events[1] = 'Ana|1984-03-07|yearly';
   gotoRow(m, 'Ana  ·  07/03/1984  ·  cada año'); press(m, 'ok'); finish(m);
-  assert.deepStrictEqual(m.view().cols.map(c => c.value), ['07', 'marzo', '1984', 'Cada año']);
+  assert.deepStrictEqual(m.view().cols.map(c => c.value), ['07', 'marzo', '1984', 'Cada año', 'No']);
   press(m, 'ok');
   assert.strictEqual(settings.widgets.countdown.config.events[1], 'Ana|1984-03-07|yearly');
-  press(m, 'ok'); finish(m); press(m, 'left', 'down', 'ok');
+  press(m, 'ok'); finish(m); press(m, 'left', 'left', 'down', 'ok');
   assert.strictEqual(settings.widgets.countdown.config.events[1], 'Ana|1984-03-07');
 });
 
@@ -386,6 +386,23 @@ test('event editor: the list follows the countdown order and edit/delete/add hit
   assert.deepStrictEqual(eventNames(m), ['Today', 'Tie A', 'Tie B', 'New', 'Xmas', 'Far', 'Old', 'Bad']);
   assert.strictEqual(focused(m).label, 'New  ·  15/07/2026', 'the cursor is on the new event');
   assert.strictEqual(settings.widgets.countdown.config.events.length, 8);
+});
+
+test('event editor: the fifth column highlights an event; editing preserves it and the list says so', () => {
+  const { m, settings } = setup({}, new Date(2026, 5, 15));
+  settings.widgets.countdown.config.events = ['Xmas|2026-12-25|star|yearly'];
+  openField(m, 'Cuenta regresiva', 'Eventos');
+  assert.strictEqual(focused(m).label, 'Xmas  ·  25/12/2026  ·  cada año  ·  destacado');
+  press(m, 'ok'); finish(m);
+  assert.deepStrictEqual(m.view().cols.map(c => c.value), ['25', 'diciembre', '2026', 'Cada año', 'Sí']);
+  press(m, 'ok');
+  assert.deepStrictEqual(settings.widgets.countdown.config.events, ['Xmas|2026-12-25|yearly|star']);
+  press(m, 'ok'); finish(m); press(m, 'left');
+  assert.deepStrictEqual(m.view().cols[4], { label: 'Destacado', value: 'Sí', wide: true });
+  assert.match(m.view().summary, /destacado/);
+  assert.match(m.view().hint, /destacar/);
+  press(m, 'up', 'ok');
+  assert.deepStrictEqual(settings.widgets.countdown.config.events, ['Xmas|2026-12-25|yearly']);
 });
 
 test('date picker bounds: years stay in 1900..2100', () => {
