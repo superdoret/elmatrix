@@ -53,10 +53,11 @@ canvas#matrix { display: block; background: #050509; }
 .row.result .val { max-width: 60%; }
 .row.status { color: #ffd23c; justify-content: center; -webkit-justify-content: center; font-size: 0.85rem; }
 .date-cols { display: -webkit-flex; display: flex; -webkit-justify-content: center; justify-content: center; margin: 1rem 0; }
-.date-col { width: 9rem; margin: 0 0.5rem; text-align: center; padding: 0.5rem 0; border: 2px solid #2a2a44; border-radius: 0.4rem; background: #14142a; }
+.date-col { width: 8rem; margin: 0 0.2rem; text-align: center; padding: 0.5rem 0; border: 2px solid #2a2a44; border-radius: 0.4rem; background: #14142a; }
 .date-col.focus { border-color: #ffd23c; background: rgba(255, 210, 60, 0.15); }
 .date-col .lbl { font-size: 0.75rem; color: #8a8aa0; }
 .date-col .num { font-size: 1.6rem; margin: 0.3rem 0; }
+.date-col.wide .num { font-size: 0.85rem; line-height: 0.95rem; height: 1.9rem; }
 .date-col .arr { color: #ffd23c; font-size: 0.9rem; }
 .date-summary { text-align: center; font-size: 1.05rem; color: #e8e8f2; margin-bottom: 0.5rem; }
 

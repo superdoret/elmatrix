@@ -86,6 +86,26 @@ test('countdown: parse keeps invalid dates, order, past filtering', () => {
   assert.strictEqual(W.countdown.daysLabel(5), 'DÍAS');
 });
 
+test('countdown: "|yearly" events count to the next occurrence (today included) and are never past', () => {
+  const c = W.countdown, today = { y: 2026, m: 11, d: 10 };
+  const ev = c.parseEvents(['Hoy|1990-11-10|yearly', 'Ayer|1985-11-09|yearly', 'Manana|2000-11-11|yearly', 'Una vez|2026-11-09', 'Mal|2027-02-31|yearly', 'Raro|2027-01-01|monthly']);
+  assert.deepStrictEqual(ev.map(e => e.yearly), [true, true, true, false, true, false]);
+  assert.strictEqual(ev[4].date, null);
+  assert.strictEqual(ev[5].date, null, 'an unknown flag stays visible as invalid');
+  const b = c.buildCountdown(ev, today, false);
+  assert.deepStrictEqual(b.rows.map(r => [r.name, r.days]), [['Hoy', 0], ['Manana', 1], ['Ayer', 364], ['Mal', null], ['Raro', null]]);
+  assert.strictEqual(b.hiddenPast, 1, 'only the one-time event is past');
+});
+
+test('countdown: a Feb 29 birthday falls on Feb 28 in non-leap years', () => {
+  const c = W.countdown, ev = c.parseEvents(['Leo|2000-02-29|yearly']);
+  const days = today => c.buildCountdown(ev, today, false).rows[0].days;
+  assert.strictEqual(days({ y: 2027, m: 2, d: 28 }), 0);
+  assert.strictEqual(days({ y: 2027, m: 3, d: 1 }), 365); // -> 29 Feb 2028
+  assert.strictEqual(days({ y: 2028, m: 2, d: 28 }), 1);
+  assert.strictEqual(days({ y: 2028, m: 2, d: 29 }), 0);
+});
+
 // ---- rates ------------------------------------------------------------------
 test('rates: CoinGecko canned JSON', () => {
   const rows = W.rates.parseCrypto(fixture('coingecko'), ['bitcoin', 'ethereum', 'solana', 'missing'], 'usd');

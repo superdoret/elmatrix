@@ -297,14 +297,14 @@ test('event editor: name via keyboard, date via arrows; month/year changes clamp
   type(m, 'Cumple'); finish(m);
   let v = m.view();
   assert.strictEqual(v.mode, 'date');
-  assert.deepStrictEqual(v.cols.map(c => c.value), ['31', 'enero', '2026']);
+  assert.deepStrictEqual(v.cols.map(c => c.value), ['31', 'enero', '2026', 'Una sola vez']);
   assert.strictEqual(v.summary, 'sábado 31 de enero de 2026');
   press(m, 'right', 'up'); // month -> febrero: day clamps to 28
   v = m.view();
-  assert.deepStrictEqual(v.cols.map(c => c.value), ['28', 'febrero', '2026']);
+  assert.deepStrictEqual(v.cols.map(c => c.value), ['28', 'febrero', '2026', 'Una sola vez']);
   press(m, 'right', 'up', 'up', 'left', 'left'); // year 2028 (leap), back to the day column
   press(m, 'up'); // day 28 -> 29 exists in 2028
-  assert.deepStrictEqual(m.view().cols.map(c => c.value), ['29', 'febrero', '2028']);
+  assert.deepStrictEqual(m.view().cols.map(c => c.value), ['29', 'febrero', '2028', 'Una sola vez']);
   press(m, 'up'); // wraps to day 1 of the month
   assert.strictEqual(m.view().cols[0].value, '01');
   press(m, 'down', 'down'); // 01 -> 29 -> 28
@@ -320,24 +320,50 @@ test('event editor: editing keeps the stored date, invalid stored dates start at
   openField(m, 'Cuenta regresiva', 'Eventos');
   assert.strictEqual(m.view().rows[0].label, 'Roto  ·  fecha inválida');
   press(m, 'ok'); finish(m);
-  assert.deepStrictEqual(m.view().cols.map(c => c.value), ['15', 'junio', '2026']);
+  assert.deepStrictEqual(m.view().cols.map(c => c.value), ['15', 'junio', '2026', 'Una sola vez']);
   press(m, 'back');
   assert.strictEqual(settings.widgets.countdown.config.events[0], 'Roto|2027-02-31', 'cancel keeps the old entry');
   press(m, 'down', 'ok'); for (let i = 0; i < 5; i++) m.backspace(); type(m, 'A|B'); finish(m);
-  assert.deepStrictEqual(m.view().cols.map(c => c.value), ['04', 'marzo', '2027']);
+  assert.deepStrictEqual(m.view().cols.map(c => c.value), ['04', 'marzo', '2027', 'Una sola vez']);
   press(m, 'ok');
   assert.strictEqual(settings.widgets.countdown.config.events[1], 'A B|2027-03-04');
   press(m, 'ok'); for (let i = 0; i < 10; i++) m.backspace(); finish(m); // empty name on edit deletes
   assert.strictEqual(settings.widgets.countdown.config.events.length, 1);
 });
 
-test('date picker bounds: years stay in 2020..2100', () => {
+test('event editor: the fourth column marks a birthday; editing keeps the stored date and flag and can turn it off', () => {
+  const { m, settings } = setup({}, new Date(2026, 5, 15));
+  openField(m, 'Cuenta regresiva', 'Eventos');
+  assert.match(m.view().hint, /OK en un evento.*cumpleaños/);
+  gotoRow(m, '+ Añadir'); press(m, 'ok'); type(m, 'Ana'); finish(m);
+  press(m, 'left', 'up'); // left from the day column wraps to the repeat column
+  let v = m.view();
+  assert.strictEqual(v.col, 3);
+  assert.deepStrictEqual(v.cols[3], { label: 'Repetir', value: 'Cumpleaños (cada año)', wide: true });
+  assert.match(v.summary, /se repite cada año/);
+  assert.match(v.hint, /repetir/);
+  press(m, 'down');
+  assert.strictEqual(m.view().cols[3].value, 'Una sola vez');
+  press(m, 'up', 'ok');
+  assert.strictEqual(settings.widgets.countdown.config.events[1], 'Ana|2026-06-15|yearly');
+  assert.strictEqual(m.view().rows[1].label, 'Ana  ·  15/06/2026  ·  cumpleaños');
+
+  settings.widgets.countdown.config.events[1] = 'Ana|1984-03-07|yearly';
+  press(m, 'ok'); finish(m); // cursor is still on that entry
+  assert.deepStrictEqual(m.view().cols.map(c => c.value), ['07', 'marzo', '1984', 'Cumpleaños (cada año)']);
+  press(m, 'ok');
+  assert.strictEqual(settings.widgets.countdown.config.events[1], 'Ana|1984-03-07|yearly');
+  press(m, 'ok'); finish(m); press(m, 'left', 'down', 'ok');
+  assert.strictEqual(settings.widgets.countdown.config.events[1], 'Ana|1984-03-07');
+});
+
+test('date picker bounds: years stay in 1900..2100', () => {
   const { m } = setup({}, new Date(2100, 11, 31));
   openField(m, 'Cuenta regresiva', 'Eventos'); gotoRow(m, '+ Añadir'); press(m, 'ok'); type(m, 'x'); finish(m);
   press(m, 'right', 'right', 'up', 'up');
   assert.strictEqual(m.view().cols[2].value, '2100');
-  for (let i = 0; i < 90; i++) press(m, 'down');
-  assert.strictEqual(m.view().cols[2].value, '2020');
+  for (let i = 0; i < 210; i++) press(m, 'down');
+  assert.strictEqual(m.view().cols[2].value, '1900');
 });
 
 // ---- settings coercion and migration -------------------------------------------------------------------------

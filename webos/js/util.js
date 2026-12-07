@@ -32,6 +32,23 @@
 
   function weekdayOfYMD(ymd) { return new Date(Date.UTC(ymd.y, ymd.m - 1, ymd.d)).getUTCDay(); }
 
+  /* 'Name|YYYY-MM-DD' (once) or 'Name|YYYY-MM-DD|yearly' (birthday) -> {name, date:{y,m,d}|null, yearly}.
+   * Anything else after the name leaves the date null, so the entry is shown as invalid. */
+  function parseEvent(line) {
+    var parts = String(line).split('|');
+    var name = parts.shift().trim();
+    var yearly = parts.length > 1 && parts[parts.length - 1].trim() === 'yearly';
+    if (yearly) parts.pop();
+    return { name: name, date: parts.length ? parseYMD(parts.join('|')) : null, yearly: yearly };
+  }
+
+  // Next anniversary of `date` on or after `today`. Feb 29 falls on Feb 28 in non-leap years.
+  function nextYearly(today, date) {
+    var inYear = function (y) { return { y: y, m: date.m, d: Math.min(date.d, new Date(Date.UTC(y, date.m, 0)).getUTCDate()) }; };
+    var next = inYear(today.y);
+    return daysBetween(today, next) < 0 ? inYear(today.y + 1) : next;
+  }
+
   // ['Label|value', ...] -> [{label, value}]; entries without a separator or label are dropped.
   function parsePairs(list) {
     var out = [];
@@ -102,7 +119,7 @@
   }
 
   var api = {
-    DAYS: DAYS, DAYS_SHORT: DAYS_SHORT, MONTHS: MONTHS, pad2: pad2, formatDateEs: formatDateEs, parseYMD: parseYMD,
+    DAYS: DAYS, DAYS_SHORT: DAYS_SHORT, MONTHS: MONTHS, pad2: pad2, formatDateEs: formatDateEs, parseYMD: parseYMD, parseEvent: parseEvent, nextYearly: nextYearly,
     ymdOfDate: ymdOfDate, daysBetween: daysBetween, weekdayOfYMD: weekdayOfYMD, parsePairs: parsePairs,
     formatNumberEs: formatNumberEs, zoneValid: zoneValid, zoneParts: zoneParts, intlParts: intlParts, setIntlReliable: setIntlReliable
   };

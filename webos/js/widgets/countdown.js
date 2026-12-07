@@ -8,25 +8,22 @@
 
   var PAGE_SECS = 6, PER_PAGE = 5, BIG_MAX = 4;
 
-  /* ['Name|YYYY-MM-DD'] -> [{name, date:{y,m,d}|null}]. An entry without a usable date is kept (date null) so it can be
-   * listed as invalid instead of silently disappearing; entries without a name are dropped. */
+  /* ['Name|YYYY-MM-DD[|yearly]'] -> [{name, date:{y,m,d}|null, yearly}]. An entry without a usable date is kept (date null)
+   * so it can be listed as invalid instead of silently disappearing; entries without a name are dropped. */
   function parseEvents(list) {
-    var U = util(), out = [];
-    (list || []).forEach(function (line) {
-      var i = String(line).indexOf('|');
-      var name = (i < 0 ? String(line) : String(line).slice(0, i)).trim();
-      if (!name) return;
-      out.push({ name: name, date: i < 0 ? null : U.parseYMD(String(line).slice(i + 1)) });
-    });
-    return out;
+    return (list || []).map(util().parseEvent).filter(function (e) { return e.name; });
   }
 
   /* -> {rows:[{name, days, invalid}], hiddenPast}. Sorted by date: today and upcoming first (ascending), then past ones
    * when `showPast` (most recent first), then events with an invalid date. Events on the same day keep their list order.
+   * Yearly events count to their next occurrence, so they are never past.
    * Every event is listed; only past ones are hidden, and only when showPast is off. */
   function buildCountdown(events, today, showPast) {
     var U = util();
-    var rows = events.map(function (e, i) { return { name: e.name, days: e.date ? U.daysBetween(today, e.date) : null, invalid: !e.date, i: i }; });
+    var rows = events.map(function (e, i) {
+      var date = e.date && e.yearly ? U.nextYearly(today, e.date) : e.date;
+      return { name: e.name, days: date ? U.daysBetween(today, date) : null, invalid: !date, i: i };
+    });
     var byIndex = function (a, b) { return a.i - b.i; };
     var future = rows.filter(function (r) { return !r.invalid && r.days >= 0; }).sort(function (a, b) { return a.days - b.days || byIndex(a, b); });
     var pastAll = rows.filter(function (r) { return !r.invalid && r.days < 0; }).sort(function (a, b) { return b.days - a.days || byIndex(a, b); });

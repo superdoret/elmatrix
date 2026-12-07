@@ -182,7 +182,7 @@
       var sm = document.createElement('div'); sm.className = 'date-summary'; sm.textContent = v.summary; body.appendChild(sm);
       var dc = document.createElement('div'); dc.className = 'date-cols';
       v.cols.forEach(function (c, ci) {
-        var cd = document.createElement('div'); cd.className = 'date-col' + (ci === v.col ? ' focus' : '');
+        var cd = document.createElement('div'); cd.className = 'date-col' + (c.wide ? ' wide' : '') + (ci === v.col ? ' focus' : '');
         [['arr', '\u25b2'], ['lbl', c.label], ['num', c.value], ['arr', '\u25bc']].forEach(function (p) {
           var d2 = document.createElement('div'); d2.className = p[0]; d2.textContent = p[1]; cd.appendChild(d2);
         });
