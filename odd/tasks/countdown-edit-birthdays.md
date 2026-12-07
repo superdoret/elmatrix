@@ -38,8 +38,8 @@ Runners: `cd webos && npm test`; `cd src && python3 -m unittest discover -s test
 - [x] T8 Version 1.6.5 (replaces 1.6.4, which was not released). Route: delegated. Commit bdddfea.
 
 ## Delivery
-Strategy: ask-on-risk. Forecast: ~300 authored lines. Actual is over the ~400 budget; apply the strategy
-before opening a PR.
+Strategy: ask-on-risk. Forecast: ~300 authored lines. Actual is over the ~400 budget.
+Decision: the user chose a single PR with a size exception.
 
 ## Verification
 - Baseline: webOS 485/485, LED 206 OK.
