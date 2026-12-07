@@ -297,6 +297,13 @@ class CountdownTests(unittest.TestCase):
             with self.subTest(today=today):
                 self.assertEqual(countdown.build_rows(events, today), [("Leo", days)])
 
+    def test_screen_order_upcoming_then_recent_past_with_ties_in_list_order(self):
+        events = countdown.parse_events(["Old|2026-01-01", "Far|2027-03-04", "Recent A|2026-11-01",
+                                         "Tie A|2026-12-01", "Recent B|2026-11-01",
+                                         "Tie B|1990-12-01|yearly"])
+        self.assertEqual([n for n, _ in countdown.build_rows(events, self.TODAY, show_past=True)],
+                         ["Tie A", "Tie B", "Far", "Recent A", "Recent B", "Old"])
+
     def test_every_event_gets_a_page_in_one_visit(self):
         # 5 events in an 8 s visit used to show only the first 2-3 of them
         page_seconds, total = countdown.visit_plan(5, 8)

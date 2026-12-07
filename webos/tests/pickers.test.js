@@ -318,12 +318,12 @@ test('event editor: editing keeps the stored date, invalid stored dates start at
   const { m, settings } = setup({}, new Date(2026, 5, 15));
   settings.widgets.countdown.config.events = ['Roto|2027-02-31', 'Bueno|2027-03-04'];
   openField(m, 'Cuenta regresiva', 'Eventos');
-  assert.strictEqual(m.view().rows[0].label, 'Roto  ·  fecha inválida');
-  press(m, 'ok'); finish(m);
+  assert.strictEqual(m.view().rows[1].label, 'Roto  ·  fecha inválida'); // invalid entries are listed last
+  press(m, 'down', 'ok'); finish(m);
   assert.deepStrictEqual(m.view().cols.map(c => c.value), ['15', 'junio', '2026', 'Una sola vez']);
   press(m, 'back');
   assert.strictEqual(settings.widgets.countdown.config.events[0], 'Roto|2027-02-31', 'cancel keeps the old entry');
-  press(m, 'down', 'ok'); for (let i = 0; i < 5; i++) m.backspace(); type(m, 'A|B'); finish(m);
+  press(m, 'up', 'ok'); for (let i = 0; i < 5; i++) m.backspace(); type(m, 'A|B'); finish(m);
   assert.deepStrictEqual(m.view().cols.map(c => c.value), ['04', 'marzo', '2027', 'Una sola vez']);
   press(m, 'ok');
   assert.strictEqual(settings.widgets.countdown.config.events[1], 'A B|2027-03-04');
@@ -346,15 +346,45 @@ test('event editor: the fourth column marks a birthday; editing keeps the stored
   assert.strictEqual(m.view().cols[3].value, 'Una sola vez');
   press(m, 'up', 'ok');
   assert.strictEqual(settings.widgets.countdown.config.events[1], 'Ana|2026-06-15|yearly');
-  assert.strictEqual(m.view().rows[1].label, 'Ana  ·  15/06/2026  ·  cumpleaños');
+  assert.strictEqual(focused(m).label, 'Ana  ·  15/06/2026  ·  cumpleaños'); // today: listed first
 
   settings.widgets.countdown.config.events[1] = 'Ana|1984-03-07|yearly';
-  press(m, 'ok'); finish(m); // cursor is still on that entry
+  gotoRow(m, 'Ana  ·  07/03/1984  ·  cumpleaños'); press(m, 'ok'); finish(m);
   assert.deepStrictEqual(m.view().cols.map(c => c.value), ['07', 'marzo', '1984', 'Cumpleaños (cada año)']);
   press(m, 'ok');
   assert.strictEqual(settings.widgets.countdown.config.events[1], 'Ana|1984-03-07|yearly');
   press(m, 'ok'); finish(m); press(m, 'left', 'down', 'ok');
   assert.strictEqual(settings.widgets.countdown.config.events[1], 'Ana|1984-03-07');
+});
+
+const eventNames = m => m.view().rows.filter(r => r.kind === 'item').map(r => r.label.split('  ·  ')[0]);
+
+test('event editor: the list follows the countdown order and edit/delete/add hit the right entry', () => {
+  const { m, settings } = setup({}, new Date(2026, 5, 15));
+  const stored = ['Old|2026-01-01', 'Bad|2027-02-31', 'Far|2027-03-04', 'Xmas|2020-12-25|yearly', 'Recent|2026-06-01',
+    'Today|2000-06-15|yearly', 'Tie A|2026-07-01', 'Tie B|2026-07-01'];
+  settings.widgets.countdown.config.events = stored.slice();
+  openField(m, 'Cuenta regresiva', 'Eventos');
+  assert.deepStrictEqual(eventNames(m), ['Today', 'Tie A', 'Tie B', 'Xmas', 'Far', 'Recent', 'Old', 'Bad']);
+  const c = E.widgets.countdown, shown = c.buildCountdown(c.parseEvents(stored), { y: 2026, m: 6, d: 15 }, true).rows.map(r => r.name);
+  assert.deepStrictEqual(eventNames(m), shown, 'same order as the screen');
+  assert.deepStrictEqual(settings.widgets.countdown.config.events, stored, 'showing the list rewrites nothing');
+
+  gotoRow(m, 'Recent  ·  01/06/2026'); press(m, 'yellow');
+  assert.deepStrictEqual(settings.widgets.countdown.config.events, stored.filter(e => !e.startsWith('Recent')));
+
+  gotoRow(m, 'Far  ·  04/03/2027'); press(m, 'ok'); finish(m);
+  press(m, 'right', 'right', 'down', 'ok'); // year 2027 -> 2026: now past, between nothing newer and 'Old'
+  assert.strictEqual(settings.widgets.countdown.config.events[2], 'Far|2026-03-04');
+  assert.deepStrictEqual(eventNames(m), ['Today', 'Tie A', 'Tie B', 'Xmas', 'Far', 'Old', 'Bad']);
+  assert.strictEqual(focused(m).label, 'Far  ·  04/03/2026', 'the cursor follows the edited event');
+  assert.match(m.view().counter, /5\/7$/);
+
+  gotoRow(m, '+ Añadir'); press(m, 'ok'); type(m, 'New'); finish(m);
+  press(m, 'right', 'up', 'ok'); // 15 July 2026
+  assert.deepStrictEqual(eventNames(m), ['Today', 'Tie A', 'Tie B', 'New', 'Xmas', 'Far', 'Old', 'Bad']);
+  assert.strictEqual(focused(m).label, 'New  ·  15/07/2026', 'the cursor is on the new event');
+  assert.strictEqual(settings.widgets.countdown.config.events.length, 8);
 });
 
 test('date picker bounds: years stay in 1900..2100', () => {

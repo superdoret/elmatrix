@@ -14,22 +14,12 @@
     return (list || []).map(util().parseEvent).filter(function (e) { return e.name; });
   }
 
-  /* -> {rows:[{name, days, invalid}], hiddenPast}. Sorted by date: today and upcoming first (ascending), then past ones
-   * when `showPast` (most recent first), then events with an invalid date. Events on the same day keep their list order.
-   * Yearly events count to their next occurrence, so they are never past.
-   * Every event is listed; only past ones are hidden, and only when showPast is off. */
+  /* -> {rows:[{name, days, invalid}], hiddenPast}, in the order of util.orderEvents. Every event is listed; only past ones
+   * are hidden, and only when showPast is off. */
   function buildCountdown(events, today, showPast) {
-    var U = util();
-    var rows = events.map(function (e, i) {
-      var date = e.date && e.yearly ? U.nextYearly(today, e.date) : e.date;
-      return { name: e.name, days: date ? U.daysBetween(today, date) : null, invalid: !date, i: i };
-    });
-    var byIndex = function (a, b) { return a.i - b.i; };
-    var future = rows.filter(function (r) { return !r.invalid && r.days >= 0; }).sort(function (a, b) { return a.days - b.days || byIndex(a, b); });
-    var pastAll = rows.filter(function (r) { return !r.invalid && r.days < 0; }).sort(function (a, b) { return b.days - a.days || byIndex(a, b); });
-    var invalid = rows.filter(function (r) { return r.invalid; });
-    var out = future.concat(showPast ? pastAll : [], invalid);
-    return { rows: out.map(function (r) { return { name: r.name, days: r.days, invalid: r.invalid }; }), hiddenPast: showPast ? 0 : pastAll.length };
+    var all = util().orderEvents(events, today).map(function (r) { return { name: events[r.i].name, days: r.days, invalid: r.days === null }; });
+    var rows = all.filter(function (r) { return showPast || r.invalid || r.days >= 0; });
+    return { rows: rows, hiddenPast: all.length - rows.length };
   }
 
   /* Rows -> pages: up to 4 events share one screen; more are listed 5 per page. */

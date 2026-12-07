@@ -49,6 +49,17 @@
     return daysBetween(today, next) < 0 ? inYear(today.y + 1) : next;
   }
 
+  /* Countdown order of parsed events, shared by the screen and the editor -> [{i, days}] (i = index in `events`): upcoming
+   * first by days left (today included, yearly events by their next occurrence), then past ones most recent first, then
+   * entries without a name or a usable date (days null). Ties keep list order. */
+  function orderEvents(events, today) {
+    var group = function (r) { return r.days === null ? 2 : r.days < 0 ? 1 : 0; };
+    return events.map(function (e, i) {
+      var date = e.name && e.date ? (e.yearly ? nextYearly(today, e.date) : e.date) : null;
+      return { i: i, days: date ? daysBetween(today, date) : null };
+    }).sort(function (a, b) { return group(a) - group(b) || Math.abs(a.days) - Math.abs(b.days) || a.i - b.i; });
+  }
+
   // ['Label|value', ...] -> [{label, value}]; entries without a separator or label are dropped.
   function parsePairs(list) {
     var out = [];
@@ -119,7 +130,7 @@
   }
 
   var api = {
-    DAYS: DAYS, DAYS_SHORT: DAYS_SHORT, MONTHS: MONTHS, pad2: pad2, formatDateEs: formatDateEs, parseYMD: parseYMD, parseEvent: parseEvent, nextYearly: nextYearly,
+    DAYS: DAYS, DAYS_SHORT: DAYS_SHORT, MONTHS: MONTHS, pad2: pad2, formatDateEs: formatDateEs, parseYMD: parseYMD, parseEvent: parseEvent, nextYearly: nextYearly, orderEvents: orderEvents,
     ymdOfDate: ymdOfDate, daysBetween: daysBetween, weekdayOfYMD: weekdayOfYMD, parsePairs: parsePairs,
     formatNumberEs: formatNumberEs, zoneValid: zoneValid, zoneParts: zoneParts, intlParts: intlParts, setIntlReliable: setIntlReliable
   };

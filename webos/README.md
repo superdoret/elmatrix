@@ -96,6 +96,7 @@ Los ajustes comparten tres piezas, todas manejables solo con el mando:
 
 - **Editor de listas** (Frases positivas, Palabra, Reloj mundial, Cuenta regresiva): cada elemento se edita con OK, **Amarillo** lo borra, **+ Añadir** crea uno nuevo y Izquierda/Derecha saltan de 10 en 10 en listas largas (arriba a la derecha se ve el total y la posición, por ejemplo `252 elementos · 14/252`). En las listas con valores originales aparece **Restaurar lista original**; pide una segunda confirmación (OK de nuevo) y cualquier otra tecla la cancela.
 - **Buscador** (ciudades del reloj mundial, ciudad del pronóstico, equipo de deportes): una fila de filtro (región o deporte, con Izquierda/Derecha), una fila **Buscar** (OK abre el teclado en pantalla; los resultados se actualizan mientras escribes) y la lista de resultados. Muestra **Buscando…**, **Sin resultados** o **Sin conexión** según el caso.
+- **Orden de los eventos**: la lista de Cuenta regresiva sigue el orden de la pantalla (próximos, luego pasados del más reciente al más antiguo, y al final los inválidos), incluidos los pasados; al añadir o cambiar la fecha, el cursor sigue al evento.
 - **Selector de fecha** (Cuenta regresiva): cuatro columnas día / mes / año (desde 1900) / repetir (**Una sola vez** o **Cumpleaños (cada año)**); Izquierda/Derecha cambian de columna y Arriba/Abajo el valor. Nunca deja una fecha imposible (31 de febrero se ajusta solo).
 
 | Widget | Qué se edita |

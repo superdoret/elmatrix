@@ -105,6 +105,14 @@
     return String(v);
   };
 
+  /* Stored indexes in the order the list editor shows them. Events follow the countdown screen order; the stored list is
+   * never rewritten for it, so edit and delete work on the stored index. */
+  SettingsModel.prototype._listOrder = function (field, list) {
+    if (field.itemEditor !== 'event') return list.map(function (v, i) { return i; });
+    var U = E.util || require('./util.js');
+    return U.orderEvents(list.map(U.parseEvent), U.ymdOfDate(this.today())).map(function (r) { return r.i; });
+  };
+
   /* Alphabetical by display name, ignoring case and accents (independent of the TV's locale data). */
   function nameKey(s) {
     s = String(s).toLowerCase();
@@ -143,7 +151,7 @@
       rows.push({ kind: 'action', action: 'back', label: 'Volver' });
     } else if (screen.type === 'list') {
       var f = this._field(screen.id, screen.key), list = this.settings.widgets[screen.id].config[screen.key];
-      list.forEach(function (v, i) { rows.push({ kind: 'item', index: i, label: self.itemLabel(f, v) }); });
+      this._listOrder(f, list).forEach(function (i) { rows.push({ kind: 'item', index: i, label: self.itemLabel(f, list[i]) }); });
       if (list.length < (f.max || 20)) rows.push({ kind: 'action', action: 'add', label: '+ Añadir' });
       if (f.restore) rows.push({ kind: 'action', action: 'restore', label: screen.confirmRestore ? '¿Seguro? OK para restaurar la lista original' : 'Restaurar lista original' });
       rows.push({ kind: 'action', action: 'back', label: 'Volver' });
@@ -233,7 +241,7 @@
       title = cat.byId(s.id).name + ': ' + f.label;
       hint = 'OK: editar  ·  Amarillo: borrar  ·  Izquierda/Derecha: saltar de página  ·  Atrás: volver';
       if (f.help) hint = f.help + '  ·  Amarillo: borrar';
-      counter = n + (n === 1 ? ' elemento' : ' elementos') + (cur && cur.kind === 'item' ? '  ·  ' + (cur.index + 1) + '/' + n : '');
+      counter = n + (n === 1 ? ' elemento' : ' elementos') + (cur && cur.kind === 'item' ? '  ·  ' + (s.cursor + 1) + '/' + n : '');
     } else if (s.type === 'folder') {
       title = cat.byId(s.widgetId).name + ': ' + this._field(s.widgetId, s.key).label + ' ' + folderText(s.path);
       hint = 'OK: entrar o elegir  ·  Atrás: subir o salir';
@@ -370,6 +378,11 @@
   // Keep the cursor inside the rows after the list changed length.
   SettingsModel.prototype._clampCursor = function (s) { s.cursor = Math.max(0, Math.min(s.cursor, this.rows(s).length - 1)); };
 
+  // Move the cursor of list screen `s` to the row of the stored entry `index` (it may have changed place).
+  SettingsModel.prototype._focusItem = function (s, index) {
+    this.rows(s).forEach(function (row, i) { if (row.kind === 'item' && row.index === index) s.cursor = i; });
+  };
+
   /* Add (index === -1) or edit the entry `index` of the list screen `s` with the editor its field asks for. */
   SettingsModel.prototype._editItem = function (s, index) {
     var self = this, f = this._field(s.id, s.key), list = this._listOf(s), cur = index >= 0 ? list[index] : '';
@@ -383,7 +396,9 @@
         if (!name) { if (index >= 0) { list.splice(index, 1); self._clampCursor(s); } return; }
         var d = ev.date || { y: today.getFullYear(), m: today.getMonth() + 1, d: today.getDate() };
         self._openDate('Fecha de «' + name + '»', d, ev.yearly, function (picked) {
-          put(name + '|' + ymdString(picked.y, picked.m, picked.d) + (picked.yearly ? '|yearly' : ''));
+          var line = name + '|' + ymdString(picked.y, picked.m, picked.d) + (picked.yearly ? '|yearly' : '');
+          put(line);
+          self._focusItem(s, index >= 0 ? index : list.indexOf(line));
           self._changed();
         });
       }, { maxLen: 40 });
