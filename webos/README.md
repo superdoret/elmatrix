@@ -29,9 +29,9 @@ Parámetros de URL útiles para pruebas:
 
 ## Línea de créditos
 
-En la parte inferior de la pantalla, en todos los modos, aparece "Desarrollado por Matias Toro" a la izquierda y la versión (por ejemplo "v1.6.3") a la derecha. El texto está en un solo sitio (`index.html`, elemento `#credit`) y un test comprueba que llega a `dist/index.html`. La versión sale de `appinfo.json`: el build la inyecta en `dist/index.html` y, si abrís `index.html` directamente para desarrollar, la app la lee de `appinfo.json`. Los Ajustes también la muestran.
+En la parte inferior de la pantalla, en todos los modos, aparece "Desarrollado por Matias Toro" a la izquierda y la versión (por ejemplo "v1.6.5") a la derecha. El texto está en un solo sitio (`index.html`, elemento `#credit`) y un test comprueba que llega a `dist/index.html`. La versión sale de `appinfo.json`: el build la inyecta en `dist/index.html` y, si abrís `index.html` directamente para desarrollar, la app la lee de `appinfo.json`. Los Ajustes también la muestran.
 
-**Cambiar la versión**: editá `"version"` en `appinfo.json` y en `package.json` (y `package-lock.json`); un test comprueba que coincidan. webOS exige el formato x.y.z. El paquete se llama según la versión: `com.elmatrix.tv_1.6.3_all.ipk`. La rejilla de LEDs reserva una franja inferior del 6,5 % de la altura para esa línea, así que no tapa el contenido.
+**Cambiar la versión**: editá `"version"` en `appinfo.json` y en `package.json` (y `package-lock.json`); un test comprueba que coincidan. webOS exige el formato x.y.z. El paquete se llama según la versión: `com.elmatrix.tv_1.6.5_all.ipk`. La rejilla de LEDs reserva una franja inferior del 6,5 % de la altura para esa línea, así que no tapa el contenido.
 
 ## Compilar para el televisor (ES5)
 
@@ -51,8 +51,8 @@ Requisitos: TV LG con webOS 3.x o superior, cuenta de LG Developer y la app **De
 
 1. Instalá las herramientas: `npm i -g @webos-tools/cli`
 2. Registrá la TV: `ares-setup-device` (agregá un dispositivo con la IP de la TV, puerto 9922, usuario `prisoner`)
-3. Compilá y empaquetá: `npm run build` y luego `ares-package dist` (genera `com.elmatrix.tv_<versión>_all.ipk`, por ejemplo `com.elmatrix.tv_1.6.3_all.ipk`)
-4. Instalá: `ares-install --device <nombre> com.elmatrix.tv_1.6.3_all.ipk`
+3. Compilá y empaquetá: `npm run build` y luego `ares-package dist` (genera `com.elmatrix.tv_<versión>_all.ipk`, por ejemplo `com.elmatrix.tv_1.6.5_all.ipk`)
+4. Instalá: `ares-install --device <nombre> com.elmatrix.tv_1.6.5_all.ipk`
 5. Abrila: `ares-launch --device <nombre> com.elmatrix.tv`
 
 Los pasos 3 a 5 están automatizados en `./deploy.sh <nombre-de-la-tv>` (desde `webos/`): compila, empaqueta, instala y abre la app. Sin argumento o con un nombre desconocido lista las TVs registradas. Después publica el `.ipk` como release de GitHub `v<versión>` (con `gh`), una sola vez por versión y solo si no hay cambios sin commitear y el commit está subido; si falla o se omite, la instalación en la TV no se ve afectada.
@@ -96,20 +96,21 @@ Los ajustes comparten tres piezas, todas manejables solo con el mando:
 
 - **Editor de listas** (Frases positivas, Palabra, Reloj mundial, Cuenta regresiva): cada elemento se edita con OK, **Amarillo** lo borra, **+ Añadir** crea uno nuevo y Izquierda/Derecha saltan de 10 en 10 en listas largas (arriba a la derecha se ve el total y la posición, por ejemplo `252 elementos · 14/252`). En las listas con valores originales aparece **Restaurar lista original**; pide una segunda confirmación (OK de nuevo) y cualquier otra tecla la cancela.
 - **Buscador** (ciudades del reloj mundial, ciudad del pronóstico, equipo de deportes): una fila de filtro (región o deporte, con Izquierda/Derecha), una fila **Buscar** (OK abre el teclado en pantalla; los resultados se actualizan mientras escribes) y la lista de resultados. Muestra **Buscando…**, **Sin resultados** o **Sin conexión** según el caso.
-- **Selector de fecha** (Cuenta regresiva): tres columnas día / mes / año; Izquierda/Derecha cambian de columna y Arriba/Abajo el valor. Nunca deja una fecha imposible (31 de febrero se ajusta solo).
+- **Orden de los eventos**: la lista de Cuenta regresiva sigue el orden de la pantalla (próximos, luego pasados del más reciente al más antiguo, y al final los inválidos), incluidos los pasados; al añadir o cambiar la fecha, el cursor sigue al evento.
+- **Selector de fecha** (Cuenta regresiva): cinco columnas día / mes / año (desde 1900) / repetir (**Una sola vez** o **Cada año**) / **Destacado** (Sí o No); Izquierda/Derecha cambian de columna y Arriba/Abajo el valor. Nunca deja una fecha imposible (31 de febrero se ajusta solo).
 
 | Widget | Qué se edita |
 |--------|--------------|
 | Frases positivas | **Lista de frases** (hasta 300, 160 caracteres cada una). Valores originales: las 56 de siempre. Si la lista queda vacía se usan las originales |
 | Palabra | **Lista de palabras** (hasta 600). Valores originales: las 252 de siempre. Si queda vacía se usan las originales |
 | Reloj mundial | **Ciudades**: se elige de una lista incorporada de 266 ciudades en español, agrupadas por región y en orden alfabético (con filtro por región y por texto). Hasta 6. Por defecto Barcelona, Rosario y Tokio |
-| Cuenta regresiva | **Eventos**: nombre (teclado) + fecha (selector). Se muestran **todos**, ordenados por fecha |
+| Cuenta regresiva | **Eventos**: nombre (teclado) + fecha (selector); con **Cada año** el evento se repite cada año (el 29 de febrero cae el 28 en años no bisiestos). La lista muestra **todos**; en pantalla solo salen los de hoy hasta el mismo día del mes siguiente |
 | Pronóstico | **Ciudad**: búsqueda mundial con Open-Meteo (nombre, región y país; guarda coordenadas y zona horaria) |
 | Deportes | **Equipo**: filtro de deporte (en español) + búsqueda por nombre |
 
 **Reloj mundial y entradas sin zona** (1.6.2): una ciudad guardada solo con el nombre (versiones antiguas, escritura libre) ya no desaparece. Al cargar los ajustes se busca su zona por el nombre en la lista de ciudades (sin importar mayúsculas ni acentos; también «New York», «London»…) y se corrige sola; si no se puede (nombre desconocido o ambiguo, p. ej. «Córdoba») el widget la muestra igualmente con «ZONA NO VÁLIDA» y en Ajustes aparece como «(sin zona: elige una ciudad)»: OK abre el buscador para arreglarla y Amarillo la borra. Las ciudades solo se añaden con el buscador, nunca con texto libre.
 
-Los ajustes guardados con versiones anteriores siguen funcionando: la ciudad de texto del pronóstico se convierte una vez en una ciudad con coordenadas (se busca sola la primera vez que el widget se muestra con red), el equipo guardado como texto se busca y se recuerda con su identificador, y las listas de zonas y eventos conservan su formato `Nombre|Zona` / `Nombre|AAAA-MM-DD`.
+Los ajustes guardados con versiones anteriores siguen funcionando: la ciudad de texto del pronóstico se convierte una vez en una ciudad con coordenadas (se busca sola la primera vez que el widget se muestra con red), el equipo guardado como texto se busca y se recuerda con su identificador, y las listas de zonas y eventos conservan su formato `Nombre|Zona` / `Nombre|AAAA-MM-DD` (los eventos que se repiten cada año añaden `|yearly` y los destacados `|star`).
 
 Horas del reloj mundial en webOS 3 (Chromium 38): no se confía en `Intl` para zonas horarias, así que **las 266 ciudades** (169 zonas IANA distintas) usan la tabla propia de `js/zones.js` (desplazamientos y reglas de horario de verano UE, EE. UU., Australia, Nueva Zelanda, Chile, Israel y Egipto). Una prueba compara la tabla con `Intl` de Node para todas las ciudades durante 2026 y 2027, con muestreo horario alrededor de los cambios de hora. Quedaron fuera las zonas con reglas que la tabla no modela (Marruecos, Cuba, Líbano, Groenlandia, Azores…).
 
@@ -137,9 +138,13 @@ El texto se actualiza una vez por segundo y solo si cambió, así que el propio 
 
 **Todos los niveles usan la misma rejilla de 192 columnas**: los widgets colocan sus textos pensando en ella, y una rejilla más gruesa los hacía solaparse (Cuenta regresiva, Cotizaciones, Pronóstico). Un nivel ahorra trabajo con el aspecto del LED, los fotogramas y las partículas, nunca cambiando la rejilla. Las escenas de **Navidad** están dibujadas sobre una rejilla de diseño de 192x100; si la rejilla fuera menor se dibujan fuera de pantalla y se **reducen con un filtro de caja** (sin recortar nada, centradas). Los widgets pesados (fuegos artificiales, estrellas, acuario, chimenea, escenas de Navidad) reducen su número de partículas con el factor de calidad (`ctx.quality`) sin dejar de animarse; el acuario omite los rayos de luz. No se incluyó un nivel «Auto» (bajar solo de nivel): habría que decidir con medidas ruidosas de una TV real y se prefirió dejarlo manual.
 
+### Cuenta regresiva: eventos destacados
+
+Un evento con **Destacado** en Sí se ve con una estrella dorada que titila, el nombre en dorado y destellos alrededor; si es hoy, hay confeti y fuegos artificiales. Los efectos nunca tapan los textos, usan menos partículas en los niveles de rendimiento Ahorro y Mínimo, y no cambian el orden ni saltan la ventana de un mes.
+
 ### Cuenta regresiva: muchos eventos
 
-Hasta 4 eventos caben en la misma pantalla; con más se muestran **de 5 en 5**, con un indicador `1/3` arriba a la derecha, cambiando de página cada 6 segundos. El widget dura como mínimo lo necesario para enseñar todas las páginas (aunque la **Duración** configurada sea menor). Los eventos pasados solo se ocultan si **Mostrar eventos pasados** está en No (se indica `+N ocultos`); un evento con fecha inválida se muestra al final como «FECHA INVÁLIDA» en vez de desaparecer; los de la misma fecha mantienen el orden de la lista.
+Hasta 4 eventos caben en la misma pantalla; con más se muestran **de 5 en 5**, con un indicador `1/3` arriba a la derecha, cambiando de página cada 6 segundos. El widget dura como mínimo lo necesario para enseñar todas las páginas (aunque la **Duración** configurada sea menor). En pantalla solo salen los eventos de hoy hasta el mismo día del mes siguiente, incluido (31 de enero llega al 28 o 29 de febrero); los que se repiten cada año cuentan por su próxima fecha. Los eventos pasados solo se ocultan si **Mostrar eventos pasados** está en No. Arriba se indica `+N ocultos` (pasados ocultos más los de más adelante), y si no queda ninguno se lee «Sin eventos este mes»; un evento con fecha inválida se muestra al final como «FECHA INVÁLIDA» en vez de desaparecer; los de la misma fecha mantienen el orden de la lista.
 
 ### Deportes
 

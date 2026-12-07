@@ -17,6 +17,7 @@ import threading
 import time
 
 import catalog
+import events
 import paths
 import places
 from catalog import Field
@@ -136,6 +137,12 @@ def _coerce(f, value):
             if problem:
                 raise err("%s (%s)" % (problem, item))
         return items
+    if t == "events":
+        items = _coerce(_as_list(f), value)
+        for item in items:
+            if events.parse_event(item) is None:
+                raise err("evento no válido, revisa el nombre y la fecha (%s)" % item)
+        return items
     if t == "list":
         if isinstance(value, str):
             value = value.splitlines()
@@ -189,8 +196,16 @@ def coerce(f, value, strict=True):
     """Validate/convert one value. strict=False falls back to the default.
 
     Stored "places" lists (strict=False) keep their valid items instead of
-    losing the whole list to one bad entry.
+    losing the whole list to one bad entry. Stored "events" lists keep every
+    text line, even invalid ones: the widget skips them and the panel shows them
+    so the user can fix them.
     """
+    if f.type == "events" and not strict:
+        if isinstance(value, str):
+            value = value.splitlines()
+        if not isinstance(value, list):
+            return _default(f)
+        return [item.strip() for item in value if isinstance(item, str) and item.strip()]
     if f.type == "places" and not strict:
         try:
             items = _coerce(_as_list(f), value)

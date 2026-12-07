@@ -252,6 +252,27 @@ class WriteApiTest(ServerBase):
         self.assertEqual(self.call("POST", "/api/notify", {"message": "x"})[0], 429)
 
 
+class EventsEditorTest(ServerBase):
+    def test_put_yearly_event_and_reject_bad_date(self):
+        lines = ["Ana|1990-03-07|yearly"]
+        status, _ = self.call("PUT", "/api/widgets/countdown", {"config": {"events": lines}})
+        self.assertEqual(status, 200)
+        self.assertEqual(settings.widget_cfg("countdown")["events"], lines)
+        status, body = self.call("PUT", "/api/widgets/countdown",
+                                 {"config": {"events": ["Ana|1990-13-07"]}})
+        self.assertEqual(status, 400)
+        self.assertIn("Eventos: ", body["error"])
+        self.assertEqual(settings.widget_cfg("countdown")["events"], lines)
+
+    def test_index_page_has_the_events_editor(self):
+        _, page = self.call("GET", "/")
+        text = page.decode("utf-8")
+        self.assertIn('type === "events"', text)
+        self.assertIn('text: "Cada año"', text)
+        self.assertIn('text: "Destacado"', text)
+        self.assertNotRegex(text, "(?i)cumplea|birthday")
+
+
 class PlacesApiTest(ServerBase):
     def setUp(self):
         ServerBase.setUp(self)

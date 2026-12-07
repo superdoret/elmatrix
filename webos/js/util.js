@@ -32,6 +32,41 @@
 
   function weekdayOfYMD(ymd) { return new Date(Date.UTC(ymd.y, ymd.m - 1, ymd.d)).getUTCDay(); }
 
+  /* 'Name|YYYY-MM-DD' plus optional flags in any order: 'yearly' (every year) and 'star' (highlighted)
+   * -> {name, date:{y,m,d}|null, yearly, star}. An unknown flag leaves the date null, so the entry is shown as invalid. */
+  var EVENT_FLAGS = ['yearly', 'star'];
+  function parseEvent(line) {
+    var parts = String(line).split('|');
+    var name = parts.shift().trim(), date = parts.length ? parseYMD(parts.shift()) : null;
+    var flags = parts.map(function (f) { return f.trim(); });
+    var known = flags.every(function (f) { return EVENT_FLAGS.indexOf(f) >= 0; });
+    return { name: name, date: known ? date : null, yearly: known && flags.indexOf('yearly') >= 0, star: known && flags.indexOf('star') >= 0 };
+  }
+
+  // Next yearly occurrence of `date` on or after `today`. Feb 29 falls on Feb 28 in non-leap years.
+  function nextYearly(today, date) {
+    var inYear = function (y) { return { y: y, m: date.m, d: Math.min(date.d, new Date(Date.UTC(y, date.m, 0)).getUTCDate()) }; };
+    var next = inYear(today.y);
+    return daysBetween(today, next) < 0 ? inYear(today.y + 1) : next;
+  }
+
+  // Same day of the following month, clamped to its last day (31 Jan -> 28/29 Feb).
+  function oneMonthAfter(date) {
+    var y = date.m === 12 ? date.y + 1 : date.y, m = date.m === 12 ? 1 : date.m + 1;
+    return { y: y, m: m, d: Math.min(date.d, new Date(Date.UTC(y, m, 0)).getUTCDate()) };
+  }
+
+  /* Countdown order of parsed events, shared by the screen and the editor -> [{i, days}] (i = index in `events`): upcoming
+   * first by days left (today included, yearly events by their next occurrence), then past ones most recent first, then
+   * entries without a name or a usable date (days null). Ties keep list order. */
+  function orderEvents(events, today) {
+    var group = function (r) { return r.days === null ? 2 : r.days < 0 ? 1 : 0; };
+    return events.map(function (e, i) {
+      var date = e.name && e.date ? (e.yearly ? nextYearly(today, e.date) : e.date) : null;
+      return { i: i, days: date ? daysBetween(today, date) : null };
+    }).sort(function (a, b) { return group(a) - group(b) || Math.abs(a.days) - Math.abs(b.days) || a.i - b.i; });
+  }
+
   // ['Label|value', ...] -> [{label, value}]; entries without a separator or label are dropped.
   function parsePairs(list) {
     var out = [];
@@ -102,7 +137,7 @@
   }
 
   var api = {
-    DAYS: DAYS, DAYS_SHORT: DAYS_SHORT, MONTHS: MONTHS, pad2: pad2, formatDateEs: formatDateEs, parseYMD: parseYMD,
+    DAYS: DAYS, DAYS_SHORT: DAYS_SHORT, MONTHS: MONTHS, pad2: pad2, formatDateEs: formatDateEs, parseYMD: parseYMD, parseEvent: parseEvent, nextYearly: nextYearly, orderEvents: orderEvents, oneMonthAfter: oneMonthAfter,
     ymdOfDate: ymdOfDate, daysBetween: daysBetween, weekdayOfYMD: weekdayOfYMD, parsePairs: parsePairs,
     formatNumberEs: formatNumberEs, zoneValid: zoneValid, zoneParts: zoneParts, intlParts: intlParts, setIntlReliable: setIntlReliable
   };

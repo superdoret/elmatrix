@@ -18,7 +18,7 @@
   ];
   var MAX_TEXT = 60;
   var PAGE = 10;                 // rows moved by Left/Right in long lists and result lists
-  var MIN_YEAR = 2020, MAX_YEAR = 2100;
+  var MIN_YEAR = 1900, MAX_YEAR = 2100; // from 1900 so birth dates fit
   var MONTHS_ES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
   var STATUS_TEXT = { loading: 'Buscando…', empty: 'Sin resultados', offline: 'Sin conexión', idle: '' };
 
@@ -94,16 +94,23 @@
 
   /* Text of one list entry as the list editor shows it. */
   SettingsModel.prototype.itemLabel = function (field, v) {
-    var i = String(v).indexOf('|');
     if (field.itemEditor === 'city') {
       var C = E.cities || require('./cities.js'), U0 = E.util || require('./util.js'), pe = C.parseEntry(v, U0.zoneValid);
       return pe.label + (pe.zone ? '' : '  (sin zona: elige una ciudad)'); // OK on it opens the city picker to fix it
     }
     if (field.itemEditor === 'event') {
-      var U = E.util || require('./util.js'), name = i < 0 ? String(v) : String(v).slice(0, i), d = i < 0 ? null : U.parseYMD(String(v).slice(i + 1));
-      return name + '  ·  ' + (d ? pad2(d.d) + '/' + pad2(d.m) + '/' + d.y : 'fecha inválida');
+      var ev = (E.util || require('./util.js')).parseEvent(v), d = ev.date;
+      return ev.name + '  ·  ' + (d ? pad2(d.d) + '/' + pad2(d.m) + '/' + d.y : 'fecha inválida') + (ev.yearly ? '  ·  cada año' : '') + (ev.star ? '  ·  destacado' : '');
     }
     return String(v);
+  };
+
+  /* Stored indexes in the order the list editor shows them. Events follow the countdown screen order; the stored list is
+   * never rewritten for it, so edit and delete work on the stored index. */
+  SettingsModel.prototype._listOrder = function (field, list) {
+    if (field.itemEditor !== 'event') return list.map(function (v, i) { return i; });
+    var U = E.util || require('./util.js');
+    return U.orderEvents(list.map(U.parseEvent), U.ymdOfDate(this.today())).map(function (r) { return r.i; });
   };
 
   /* Alphabetical by display name, ignoring case and accents (independent of the TV's locale data). */
@@ -144,7 +151,7 @@
       rows.push({ kind: 'action', action: 'back', label: 'Volver' });
     } else if (screen.type === 'list') {
       var f = this._field(screen.id, screen.key), list = this.settings.widgets[screen.id].config[screen.key];
-      list.forEach(function (v, i) { rows.push({ kind: 'item', index: i, label: self.itemLabel(f, v) }); });
+      this._listOrder(f, list).forEach(function (i) { rows.push({ kind: 'item', index: i, label: self.itemLabel(f, list[i]) }); });
       if (list.length < (f.max || 20)) rows.push({ kind: 'action', action: 'add', label: '+ Añadir' });
       if (f.restore) rows.push({ kind: 'action', action: 'restore', label: screen.confirmRestore ? '¿Seguro? OK para restaurar la lista original' : 'Restaurar lista original' });
       rows.push({ kind: 'action', action: 'back', label: 'Volver' });
@@ -234,7 +241,7 @@
       title = cat.byId(s.id).name + ': ' + f.label;
       hint = 'OK: editar  ·  Amarillo: borrar  ·  Izquierda/Derecha: saltar de página  ·  Atrás: volver';
       if (f.help) hint = f.help + '  ·  Amarillo: borrar';
-      counter = n + (n === 1 ? ' elemento' : ' elementos') + (cur && cur.kind === 'item' ? '  ·  ' + (cur.index + 1) + '/' + n : '');
+      counter = n + (n === 1 ? ' elemento' : ' elementos') + (cur && cur.kind === 'item' ? '  ·  ' + (s.cursor + 1) + '/' + n : '');
     } else if (s.type === 'folder') {
       title = cat.byId(s.widgetId).name + ': ' + this._field(s.widgetId, s.key).label + ' ' + folderText(s.path);
       hint = 'OK: entrar o elegir  ·  Atrás: subir o salir';
@@ -266,9 +273,11 @@
     var dow = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'][new Date(Date.UTC(s.y, s.m - 1, s.d)).getUTCDay()];
     return {
       mode: 'date', title: s.title, col: s.col,
-      cols: [{ label: 'Día', value: pad2(s.d) }, { label: 'Mes', value: MONTHS_ES[s.m - 1] }, { label: 'Año', value: String(s.y) }],
-      summary: dow + ' ' + s.d + ' de ' + MONTHS_ES[s.m - 1] + ' de ' + s.y,
-      hint: 'Izquierda/Derecha: día, mes o año  ·  Arriba/Abajo: cambiar  ·  OK: aceptar  ·  Atrás: cancelar'
+      cols: [{ label: 'Día', value: pad2(s.d) }, { label: 'Mes', value: MONTHS_ES[s.m - 1] }, { label: 'Año', value: String(s.y) },
+        { label: 'Repetir', value: s.yearly ? 'Cada año' : 'Una sola vez', wide: true },
+        { label: 'Destacado', value: s.star ? 'Sí' : 'No', wide: true }],
+      summary: dow + ' ' + s.d + ' de ' + MONTHS_ES[s.m - 1] + ' de ' + s.y + (s.yearly ? '  ·  se repite cada año' : '') + (s.star ? '  ·  destacado' : ''),
+      hint: 'Izquierda/Derecha: día, mes, año, repetir o destacar  ·  Arriba/Abajo: cambiar  ·  OK: aceptar  ·  Atrás: cancelar'
     };
   };
 
@@ -370,9 +379,9 @@
   // Keep the cursor inside the rows after the list changed length.
   SettingsModel.prototype._clampCursor = function (s) { s.cursor = Math.max(0, Math.min(s.cursor, this.rows(s).length - 1)); };
 
-  SettingsModel.prototype._itemParts = function (v) {
-    var i = String(v).indexOf('|');
-    return i < 0 ? { name: String(v), value: '' } : { name: String(v).slice(0, i), value: String(v).slice(i + 1) };
+  // Move the cursor of list screen `s` to the row of the stored entry `index` (it may have changed place).
+  SettingsModel.prototype._focusItem = function (s, index) {
+    this.rows(s).forEach(function (row, i) { if (row.kind === 'item' && row.index === index) s.cursor = i; });
   };
 
   /* Add (index === -1) or edit the entry `index` of the list screen `s` with the editor its field asks for. */
@@ -382,12 +391,17 @@
     if (f.itemEditor === 'city') {
       this._openPicker('cities', 'Elegir ciudad', function (item) { put(item.value); });
     } else if (f.itemEditor === 'event') {
-      var parts = this._itemParts(cur), today = this.today();
-      this._openKeyboard('Nombre del evento', parts.name, function (name) {
+      var ev = (E.util || require('./util.js')).parseEvent(cur), today = this.today();
+      this._openKeyboard('Nombre del evento', ev.name, function (name) {
         name = name.replace(/\|/g, ' ').trim();
         if (!name) { if (index >= 0) { list.splice(index, 1); self._clampCursor(s); } return; }
-        var U = E.util || require('./util.js'), d = U.parseYMD(parts.value) || { y: today.getFullYear(), m: today.getMonth() + 1, d: today.getDate() };
-        self._openDate('Fecha de «' + name + '»', d, function (ymd) { put(name + '|' + ymdString(ymd.y, ymd.m, ymd.d)); self._changed(); });
+        var d = ev.date || { y: today.getFullYear(), m: today.getMonth() + 1, d: today.getDate() };
+        self._openDate('Fecha de «' + name + '»', d, ev, function (picked) {
+          var line = name + '|' + ymdString(picked.y, picked.m, picked.d) + (picked.yearly ? '|yearly' : '') + (picked.star ? '|star' : '');
+          put(line);
+          self._focusItem(s, index >= 0 ? index : list.indexOf(line));
+          self._changed();
+        });
       }, { maxLen: 40 });
     } else {
       this._openKeyboard(f.label, cur, function (v) {
@@ -398,25 +412,27 @@
 
   /* ---- date picker ---- */
 
-  SettingsModel.prototype._openDate = function (title, ymd, done) {
+  SettingsModel.prototype._openDate = function (title, ymd, flags, done) {
     var y = Math.max(MIN_YEAR, Math.min(MAX_YEAR, ymd.y));
-    this.stack.push({ type: 'date', title: title, y: y, m: ymd.m, d: Math.min(ymd.d, daysInMonth(y, ymd.m)), col: 0, done: done });
+    this.stack.push({ type: 'date', title: title, y: y, m: ymd.m, d: Math.min(ymd.d, daysInMonth(y, ymd.m)), yearly: flags.yearly, star: flags.star, col: 0, done: done });
   };
 
   SettingsModel.prototype._dateKey = function (name) {
     var s = this.top();
     switch (name) {
-      case 'left': s.col = (s.col + 2) % 3; break;
-      case 'right': s.col = (s.col + 1) % 3; break;
+      case 'left': s.col = (s.col + 4) % 5; break;
+      case 'right': s.col = (s.col + 1) % 5; break;
       case 'up': case 'down': {
         var dir = name === 'up' ? 1 : -1;
         if (s.col === 0) { var dim = daysInMonth(s.y, s.m); s.d = ((s.d - 1 + dir + dim) % dim) + 1; }
         else if (s.col === 1) s.m = ((s.m - 1 + dir + 12) % 12) + 1;
-        else s.y = Math.max(MIN_YEAR, Math.min(MAX_YEAR, s.y + dir));
+        else if (s.col === 2) s.y = Math.max(MIN_YEAR, Math.min(MAX_YEAR, s.y + dir));
+        else if (s.col === 3) s.yearly = !s.yearly;
+        else s.star = !s.star;
         s.d = Math.min(s.d, daysInMonth(s.y, s.m)); // changing month or year never leaves an impossible day
         break;
       }
-      case 'ok': { this.stack.pop(); s.done({ y: s.y, m: s.m, d: s.d }); this._changed(); break; }
+      case 'ok': { this.stack.pop(); s.done({ y: s.y, m: s.m, d: s.d, yearly: s.yearly, star: s.star }); this._changed(); break; }
       case 'back': this.stack.pop(); break;
       default: return null;
     }

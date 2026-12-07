@@ -67,6 +67,14 @@ class CatalogTest(unittest.TestCase):
         self.assertEqual(defaults["scene_seconds"], 12)
         self.assertEqual(defaults["duration"], 48)
 
+    def test_countdown_events_have_their_own_editor(self):
+        f = catalog.get("countdown").settings[0]
+        self.assertEqual((f.key, f.type), ("events", "events"))
+        self.assertIn("«Cada año»", f.help)
+        self.assertNotIn("umplea", f.help)
+        self.assertIn("próximo mes", f.help)
+        self.assertIn("«Destacado»", f.help)
+
     def test_places_fields_name_their_source(self):
         for w in catalog.WIDGETS:
             for f in w.settings:
