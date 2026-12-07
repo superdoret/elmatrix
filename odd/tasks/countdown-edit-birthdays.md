@@ -23,7 +23,7 @@ Runners: `cd webos && npm test`; `cd src && python3 -m unittest discover -s test
 ## Tasks
 - [x] T1 webOS: yearly logic, date picker "repeat" column, birth years before 2020, list label and help.
       Route: delegated (writer trigger).
-- [ ] T2 LED: yearly logic in the widget; web panel event editor (name, date, birthday) and validation.
+- [x] T2 LED: yearly logic in the widget; web panel event editor (name, date, birthday) and validation.
       Route: delegated (writer trigger).
 
 ## Delivery
@@ -33,6 +33,10 @@ Strategy: ask-on-risk. Forecast: ~300 authored lines.
 - Baseline: webOS 485/485, LED 206 OK.
 - T1 (commit 1c3fe65): RED 6 failing tests, GREEN `cd webos && npm test` 488/488. Date screen checked in a
   1920x1080 browser render; not checked on the TV.
+- T2 (commit a58b99b): RED 11 failures + 5 errors, GREEN `python3 -m unittest discover -s tests` 215 OK. Web panel
+  editor driven in a real browser against a throwaway server; not checked on the Pi or a phone.
+- Decision: saving the countdown settings rejects unreadable event lines; stored ones load unchanged and the
+  editor shows them to be fixed or removed.
 
 ## Next step
-T2.
+Both tasks done. Push, PR and version bump are the user's call.
